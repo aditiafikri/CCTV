@@ -27,8 +27,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "tam-cctv-monitoring-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_name": "tam-cctv-monitoring",
+      "database_id": "e4cb117b-e534-4ae7-9e74-8f19e1166584",
       "migrations_dir": "backend/d1-migrations"
     }
   ],
