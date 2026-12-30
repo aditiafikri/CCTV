@@ -1,0 +1,213 @@
+-- Seed Data Awal Cloudflare D1 — Sistem Monitoring CCTV Armada PO TAM
+-- Dibangkitkan otomatis oleh backend/scripts/generate-d1-seed.ts
+-- Aman dijalankan ulang (idempotent: INSERT OR IGNORE).
+-- Password default semua akun: Tam@2026! (hash PBKDF2-SHA256 aman untuk Workers Free).
+
+-- 1. Permissions
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (1, 'dashboard.view', 'Lihat Dashboard Monitoring', 'dashboard', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (2, 'armada.view', 'Lihat Master Armada', 'armada', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (3, 'armada.create', 'Tambah Armada', 'armada', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (4, 'armada.update', 'Edit Armada', 'armada', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (5, 'armada.delete', 'Hapus Armada', 'armada', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (6, 'armada.import_export', 'Import / Export Excel Armada', 'armada', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (7, 'katalog_kelas.view', 'Lihat Katalog Kelas AKAP', 'katalog_kelas', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (8, 'katalog_kelas.manage', 'Kelola Katalog Kelas AKAP', 'katalog_kelas', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (9, 'trayek.view', 'Lihat Master Trayek & Titik', 'trayek', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (10, 'trayek.manage', 'Kelola Master Trayek & Titik', 'trayek', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (11, 'report.view', 'Lihat Report Penumpang', 'report_penumpang', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (12, 'report.create', 'Input Report Penumpang', 'report_penumpang', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (13, 'report.update', 'Edit Report Penumpang', 'report_penumpang', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (14, 'report.delete', 'Hapus Report Penumpang', 'report_penumpang', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (15, 'report.escalate', 'Eskalasi ke Rekap Pelanggaran', 'report_penumpang', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (16, 'maintenance.view', 'Lihat Maintenance CCTV', 'maintenance_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (17, 'maintenance.create', 'Tambah Laporan Maintenance', 'maintenance_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (18, 'maintenance.update', 'Update / Verifikasi Maintenance', 'maintenance_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (19, 'maintenance.archive', 'Arsipkan Maintenance', 'maintenance_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (20, 'maintenance.delete', 'Hapus Maintenance', 'maintenance_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (21, 'pelanggaran.view', 'Lihat Rekap Pelanggaran', 'pelanggaran', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (22, 'pelanggaran.create', 'Tambah Pelanggaran', 'pelanggaran', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (23, 'pelanggaran.update', 'Update Status & Tindak Lanjut', 'pelanggaran', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (24, 'pelanggaran.delete', 'Hapus Pelanggaran', 'pelanggaran', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (25, 'bukti.view', 'Lihat Bukti CCTV', 'bukti_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (26, 'bukti.upload', 'Upload Bukti CCTV & PDF', 'bukti_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (27, 'bukti.update', 'Edit Bukti & Relasi', 'bukti_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (28, 'bukti.share', 'Kelola Public Share Link', 'bukti_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (29, 'bukti.delete', 'Hapus Bukti CCTV', 'bukti_cctv', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (30, 'okupansi.view', 'Lihat Laporan Okupansi', 'okupansi', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (31, 'okupansi.export', 'Export Laporan Okupansi', 'okupansi', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (32, 'users.manage', 'Kelola Pengguna & Hak Akses', 'users', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (33, 'logs.view', 'Lihat Log Aktivitas', 'activity_logs', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO permissions (id, code, name, module, createdAt) VALUES (34, 'settings.manage', 'Kelola Pengaturan Sistem', 'settings', '2026-12-30T20:56:14.231Z');
+
+-- 2. Roles
+INSERT OR IGNORE INTO roles (id, code, name, description, isSystem, createdAt, updatedAt) VALUES (1, 'SUPER_ADMIN', 'Super Admin', 'Akses penuh seluruh modul & konfigurasi sistem', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO roles (id, code, name, description, isSystem, createdAt, updatedAt) VALUES (2, 'ADMIN', 'Admin Operasional', 'Mengelola data armada, report, maintenance, bukti & pelanggaran', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO roles (id, code, name, description, isSystem, createdAt, updatedAt) VALUES (3, 'OPERATOR', 'Operator Monitoring CCTV', 'Input report penumpang, bukti CCTV, dan eskalasi pelanggaran', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO roles (id, code, name, description, isSystem, createdAt, updatedAt) VALUES (4, 'PIC_SUPERVISOR', 'PIC / Supervisor', 'Verifikasi temuan, tindak lanjut pelanggaran & laporan okupansi', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+
+-- 3. Role Permissions
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (1, 1, 1, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (2, 1, 2, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (3, 1, 3, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (4, 1, 4, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (5, 1, 5, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (6, 1, 6, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (7, 1, 7, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (8, 1, 8, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (9, 1, 9, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (10, 1, 10, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (11, 1, 11, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (12, 1, 12, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (13, 1, 13, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (14, 1, 14, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (15, 1, 15, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (16, 1, 16, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (17, 1, 17, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (18, 1, 18, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (19, 1, 19, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (20, 1, 20, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (21, 1, 21, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (22, 1, 22, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (23, 1, 23, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (24, 1, 24, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (25, 1, 25, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (26, 1, 26, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (27, 1, 27, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (28, 1, 28, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (29, 1, 29, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (30, 1, 30, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (31, 1, 31, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (32, 1, 32, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (33, 1, 33, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (34, 1, 34, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (35, 2, 1, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (36, 2, 2, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (37, 2, 3, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (38, 2, 4, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (39, 2, 6, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (40, 2, 7, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (41, 2, 8, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (42, 2, 9, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (43, 2, 10, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (44, 2, 11, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (45, 2, 12, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (46, 2, 13, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (47, 2, 14, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (48, 2, 15, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (49, 2, 16, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (50, 2, 17, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (51, 2, 18, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (52, 2, 19, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (53, 2, 21, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (54, 2, 22, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (55, 2, 23, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (56, 2, 25, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (57, 2, 26, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (58, 2, 27, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (59, 2, 28, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (60, 2, 30, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (61, 2, 31, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (62, 2, 33, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (63, 3, 1, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (64, 3, 2, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (65, 3, 7, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (66, 3, 9, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (67, 3, 11, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (68, 3, 12, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (69, 3, 13, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (70, 3, 15, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (71, 3, 16, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (72, 3, 17, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (73, 3, 21, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (74, 3, 25, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (75, 3, 26, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (76, 3, 27, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (77, 3, 28, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (78, 3, 30, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (79, 4, 1, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (80, 4, 2, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (81, 4, 7, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (82, 4, 9, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (83, 4, 11, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (84, 4, 13, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (85, 4, 15, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (86, 4, 16, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (87, 4, 18, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (88, 4, 19, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (89, 4, 21, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (90, 4, 22, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (91, 4, 23, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (92, 4, 25, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (93, 4, 28, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (94, 4, 30, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (95, 4, 31, '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO role_permissions (id, roleId, permissionId, createdAt) VALUES (96, 4, 33, '2026-12-30T20:56:14.231Z');
+
+-- 4. Users (password default: Tam@2026!)
+INSERT OR IGNORE INTO users (id, username, email, fullName, passwordHash, phone, jabatan, isActive, roleId, createdAt, updatedAt) VALUES (1, 'superadmin', 'superadmin@potam.co.id', 'Administrator Utama PO TAM', 'pbkdf2$100000$60a61624f967eef6eee172fe8f149011$b469f0637c9dfb88b0455a1a1f1b5da2378709bc3d644391c6fa738e6bf7d2e1', '081270001001', 'IT & System Manager', 1, 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO users (id, username, email, fullName, passwordHash, phone, jabatan, isActive, roleId, createdAt, updatedAt) VALUES (2, 'admin', 'admin.ops@potam.co.id', 'Budi Santoso', 'pbkdf2$100000$60a61624f967eef6eee172fe8f149011$b469f0637c9dfb88b0455a1a1f1b5da2378709bc3d644391c6fa738e6bf7d2e1', '081270001002', 'Admin Operasional', 1, 2, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO users (id, username, email, fullName, passwordHash, phone, jabatan, isActive, roleId, createdAt, updatedAt) VALUES (3, 'operator', 'operator.cctv@potam.co.id', 'Siti Rahmawati', 'pbkdf2$100000$60a61624f967eef6eee172fe8f149011$b469f0637c9dfb88b0455a1a1f1b5da2378709bc3d644391c6fa738e6bf7d2e1', '081270001003', 'Operator Monitoring CCTV', 1, 3, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO users (id, username, email, fullName, passwordHash, phone, jabatan, isActive, roleId, createdAt, updatedAt) VALUES (4, 'supervisor', 'spv.monitoring@potam.co.id', 'Hendra Gunawan', 'pbkdf2$100000$60a61624f967eef6eee172fe8f149011$b469f0637c9dfb88b0455a1a1f1b5da2378709bc3d644391c6fa738e6bf7d2e1', '081270001004', 'Supervisor Monitoring & Audit', 1, 4, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+
+-- 5. System Settings
+INSERT OR IGNORE INTO system_settings (id, "key", value, category, description, updatedBy, updatedAt) VALUES (1, 'company_profile', '{"namaPerusahaan":"PT. TUNAS ANTARNUSA MUDA","namaSingkat":"PO TAM","namaAplikasi":"SISTEM MONITORING CCTV ARMADA PO TAM","alamat":"Jl. Soekarno Hatta, Pekanbaru, Riau","telepon":"(0761) 555-0199","email":"monitoring@potam.co.id"}', 'general', 'Identitas resmi perusahaan untuk header laporan dan halaman publik', 'System Seed', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO system_settings (id, "key", value, category, description, updatedBy, updatedAt) VALUES (2, 'jenis_masalah_cctv', '["Reposisi Cam","GPS Tidak Update","Trackvision Offline","CCTV Mati","Kamera Tidak Berfungsi","Harddisk Tidak Merekam","Rekaman Tidak Bisa Dibuka","Koneksi CCTV Bermasalah","Kamera Tidak Terhubung","Masalah Lainnya"]', 'maintenance', 'Daftar dinamis jenis kerusakan/kendala CCTV armada', 'System Seed', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO system_settings (id, "key", value, category, description, updatedBy, updatedAt) VALUES (3, 'jenis_pelanggaran', '["Menaikkan Sewa","Penumpang Tidak Tercatat","Tidak Ada Surat Jalan","Tidak Sesuai Manifest","Manipulasi Data Penumpang","Tidak Mengikuti SOP","Pelanggaran Lainnya"]', 'pelanggaran', 'Daftar dinamis jenis pelanggaran operasional', 'System Seed', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO system_settings (id, "key", value, category, description, updatedBy, updatedAt) VALUES (4, 'result_pelanggaran', '["SP1","SP2","Denda","Pembinaan","Teguran","Tidak Terbukti","Penyelesaian Lainnya"]', 'pelanggaran', 'Daftar pilihan hasil tindak lanjut pelanggaran', 'System Seed', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO system_settings (id, "key", value, category, description, updatedBy, updatedAt) VALUES (5, 'public_share_defaults', '{"defaultExpiryDays":14,"defaultAllowDownload":true,"maxExpiryDays":90}', 'security', 'Pengaturan default tautan publik Bukti CCTV', 'System Seed', '2026-12-30T20:56:14.231Z');
+
+-- 6. Master Trayek & Titik Pemeriksaan
+INSERT OR IGNORE INTO trayek (id, kodeTrayek, namaTrayek, jenisTrayek, kotaAsal, kotaTujuan, jarakKm, estimasiJam, isActive, createdAt, updatedAt) VALUES (1, 'PKU-DUMAI', 'Pekanbaru - Dumai (AKDP)', 'AKDP', 'Pekanbaru', 'Dumai', 195, 3.5, 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (1, 1, 1, 'PKU', 'Pekanbaru', 'KEBERANGKATAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (2, 1, 2, 'DMI', 'Dumai', 'TUJUAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO trayek (id, kodeTrayek, namaTrayek, jenisTrayek, kotaAsal, kotaTujuan, jarakKm, estimasiJam, isActive, createdAt, updatedAt) VALUES (2, 'DUMAI-PKU', 'Dumai - Pekanbaru (AKDP)', 'AKDP', 'Dumai', 'Pekanbaru', 195, 3.5, 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (3, 2, 1, 'DMI', 'Dumai', 'KEBERANGKATAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (4, 2, 2, 'PKU', 'Pekanbaru', 'TUJUAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO trayek (id, kodeTrayek, namaTrayek, jenisTrayek, kotaAsal, kotaTujuan, jarakKm, estimasiJam, isActive, createdAt, updatedAt) VALUES (3, 'PKU-DURI', 'Pekanbaru - Duri (AKDP)', 'AKDP', 'Pekanbaru', 'Duri', 120, 2.5, 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (5, 3, 1, 'PKU', 'Pekanbaru', 'KEBERANGKATAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (6, 3, 2, 'KDS', 'Kandis (Transit)', 'TRANSIT', 0, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (7, 3, 3, 'DRI', 'Duri', 'TUJUAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO trayek (id, kodeTrayek, namaTrayek, jenisTrayek, kotaAsal, kotaTujuan, jarakKm, estimasiJam, isActive, createdAt, updatedAt) VALUES (4, 'PKU-SUKABUMI', 'Pekanbaru - Sukabumi (AKAP)', 'AKAP', 'Pekanbaru', 'Sukabumi', 1380, 28, 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (8, 4, 1, 'PKU', 'Pekanbaru', 'KEBERANGKATAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (9, 4, 2, 'JMB', 'Jambi (Transit)', 'TRANSIT', 0, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (10, 4, 3, 'SKB', 'Sukabumi', 'TUJUAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO trayek (id, kodeTrayek, namaTrayek, jenisTrayek, kotaAsal, kotaTujuan, jarakKm, estimasiJam, isActive, createdAt, updatedAt) VALUES (5, 'PKU-BANDUNG', 'Pekanbaru - Bandung (AKAP)', 'AKAP', 'Pekanbaru', 'Bandung', 1450, 30, 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (11, 5, 1, 'PKU', 'Pekanbaru', 'KEBERANGKATAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (12, 5, 2, 'MRK', 'Merak (Transit)', 'TRANSIT', 0, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO titik_pemeriksaan (id, trayekId, urutan, kodeTitik, namaTitik, tipeTitik, isCountedForOccupancy, createdAt, updatedAt) VALUES (13, 5, 3, 'BDG', 'Bandung', 'TUJUAN', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+
+-- 7. Katalog Kelas AKAP (7 seri resmi)
+INSERT OR IGNORE INTO katalog_kelas (id, kodeSeri, namaSeri, kategoriKelas, jumlahSeat, konfigurasiSeat, fasilitas, deskripsi, warnaBadge, isActive, createdAt, updatedAt) VALUES (1, 'SERI A', 'SERI A', 'Pewe Class', 30, '2:2', '["AC","USB Charging","Entertainment","Reclining Seat","Selimut & Bantal","Toilet","Snack"]', 'Armada AKAP rute Bandung (Pewe Class).', '#15803D', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO katalog_kelas (id, kodeSeri, namaSeri, kategoriKelas, jumlahSeat, konfigurasiSeat, fasilitas, deskripsi, warnaBadge, isActive, createdAt, updatedAt) VALUES (2, 'SERI A1', 'SERI A1', 'Soleram Class', 28, '2:2', '["AC","USB Charging","Entertainment","Leg Rest","Selimut & Bantal","Toilet","Snack"]', 'Armada AKAP rute Bandung (Soleram Class).', '#0F766E', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO katalog_kelas (id, kodeSeri, namaSeri, kategoriKelas, jumlahSeat, konfigurasiSeat, fasilitas, deskripsi, warnaBadge, isActive, createdAt, updatedAt) VALUES (3, 'SERI B', 'SERI B', 'Business Class', 34, '2:2', '["AC","USB Charging","Reclining Seat","Toilet","Air Mineral"]', 'Armada AKAP rute Sukabumi.', '#B45309', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO katalog_kelas (id, kodeSeri, namaSeri, kategoriKelas, jumlahSeat, konfigurasiSeat, fasilitas, deskripsi, warnaBadge, isActive, createdAt, updatedAt) VALUES (4, 'SERI F', 'SERI F', 'Mandenai Class', 28, '2:2', '["AC","USB Charging","Entertainment","Leg Rest","Toilet","Makan 1x"]', 'Armada AKAP rute Medan (Mandenai Class).', '#1D4ED8', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO katalog_kelas (id, kodeSeri, namaSeri, kategoriKelas, jumlahSeat, konfigurasiSeat, fasilitas, deskripsi, warnaBadge, isActive, createdAt, updatedAt) VALUES (5, 'SERI F1', 'SERI F1', 'Soleram Class', 28, '2:2', '["AC","USB Charging","Entertainment","Leg Rest","Selimut & Bantal","Toilet","Makan 1x"]', 'Armada AKAP rute Medan (Soleram Class).', '#0369A1', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO katalog_kelas (id, kodeSeri, namaSeri, kategoriKelas, jumlahSeat, konfigurasiSeat, fasilitas, deskripsi, warnaBadge, isActive, createdAt, updatedAt) VALUES (6, 'SERI G', 'SERI G', 'Executive Limbanang', 30, '2:2', '["AC","USB Charging","Entertainment","Reclining Seat","Toilet"]', 'Armada AKAP rute Klari - Limbanang.', '#7E22CE', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO katalog_kelas (id, kodeSeri, namaSeri, kategoriKelas, jumlahSeat, konfigurasiSeat, fasilitas, deskripsi, warnaBadge, isActive, createdAt, updatedAt) VALUES (7, 'SERI H', 'SERI H', 'Executive Bogor - Lubuk Basung', 30, '2:2', '["AC","USB Charging","Entertainment","Reclining Seat","Selimut & Bantal","Toilet"]', 'Armada AKAP rute Bogor - Lubuk Basung.', '#B91C1C', 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+
+-- 8. Master Armada & Relasi Kelas AKAP
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (1, 'AKDP-001', 'BM 7331 JU', 'CAM (LAPARTA)', 'Dedi', 'AKDP', 1, 32, 2022, 'AKTIF', 1, 'Armada AKDP trayek PKU-DUMAI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (2, 'AKDP-002', 'BM 7342 JU', 'CAM (SAMUDRA) [SIMULASI]', 'Agus Salim', 'AKDP', 1, 32, 2021, 'AKTIF', 1, 'Data simulasi armada AKDP PKU-DUMAI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (3, 'AKDP-003', 'BM 7355 JU', 'CAM (MARATON) [SIMULASI]', 'Joko', 'AKDP', 1, 30, 2020, 'MAINTENANCE', 1, 'Data simulasi - sedang pengecekan unit CCTV.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (4, 'AKDP-004', 'BM 7368 JU', 'CAM (NUSANTARA) [SIMULASI]', 'Bambang P', 'AKDP', 3, 28, 2021, 'AKTIF', 1, 'Data simulasi armada AKDP PKU-DURI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (5, 'AKDP-005', 'BM 7379 JU', 'CAM (PERINTIS) [SIMULASI]', 'Darmawan', 'AKDP', 1, 30, 2019, 'NONAKTIF', 1, 'Data simulasi - cadangan/nonaktif sementara.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (6, 'AKDP-006', 'BM 7595 TU', 'CAM (CAKO)', 'Noval', 'AKDP', 1, 32, 2022, 'AKTIF', 1, 'Armada AKDP trayek PKU-DUMAI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (7, 'AKDP-007', 'BM 7597 TU', 'CAM (ANNO)', 'Afri', 'AKDP', 2, 32, 2022, 'AKTIF', 1, 'Armada AKDP trayek DUMAI-PKU.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (8, 'AKDP-008', 'BM 7790 TU', 'CAM (KINANTAN)', 'Eko', 'AKDP', 1, 32, 2022, 'AKTIF', 1, 'Armada AKDP trayek PKU-DUMAI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (9, 'AKDP-009', 'BM 7082 AU', 'CAM (COMEL)', 'Ronal', 'AKDP', 2, 30, 2021, 'AKTIF', 1, 'Armada AKDP trayek DUMAI-PKU.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (10, 'AKDP-010', 'BM 7154 AU', 'CAM (MANGGOPOH)', 'Adi', 'AKDP', 2, 32, 2021, 'AKTIF', 1, 'Armada AKDP trayek DUMAI-PKU.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (11, 'AKDP-011', 'BM 7081 AU', 'CAM (KAMEK)', 'Alvin', 'AKDP', 1, 30, 2021, 'AKTIF', 1, 'Armada AKDP trayek PKU-DUMAI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (12, 'AKDP-012', 'BM 7791 TU', 'CAM (TANTAHARA)', 'Dedi', 'AKDP', 1, 32, 2022, 'AKTIF', 1, 'Armada AKDP trayek PKU-DUMAI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (13, 'AKDP-013', 'B 7853 TGD', 'CAM (BIRUGO)', 'Fajar', 'AKDP', 1, 32, 2023, 'AKTIF', 1, 'Armada AKDP trayek PKU-DUMAI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (14, 'AKDP-014', 'B 7833 TGD', 'CAM (GAREGEH)', 'Toni', 'AKDP', 1, 32, 2023, 'AKTIF', 1, 'Armada AKDP trayek PKU-DUMAI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (15, 'AKDP-015', 'B 7832 TGD', 'CAM (CAMPAGO)', 'Eka', 'AKDP', 1, 32, 2023, 'AKTIF', 1, 'Armada AKDP trayek PKU-DUMAI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (16, 'AKAP-001', 'B 7956 TGD', 'CAM (GUCCI)', NULL, 'AKAP', 4, 30, 2023, 'AKTIF', 1, 'Data simulasi operasional trayek PKU-SUKABUMI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada_kelas (id, armadaId, katalogKelasId, createdAt, updatedAt) VALUES (1, 16, 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (17, 'AKAP-002', 'BM 7912 TU', 'CAM (FERRARI) [SIMULASI]', NULL, 'AKAP', 4, 34, 2022, 'AKTIF', 1, 'Data simulasi armada AKAP PKU-SUKABUMI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada_kelas (id, armadaId, katalogKelasId, createdAt, updatedAt) VALUES (2, 17, 3, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (18, 'AKAP-003', 'BM 7924 TU', 'CAM (VERSACE) [SIMULASI]', NULL, 'AKAP', 5, 28, 2023, 'AKTIF', 1, 'Data simulasi armada AKAP PKU-BANDUNG.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada_kelas (id, armadaId, katalogKelasId, createdAt, updatedAt) VALUES (3, 18, 4, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (19, 'AKAP-004', 'BM 7938 TU', 'CAM (HERMES) [SIMULASI]', NULL, 'AKAP', 5, 22, 2024, 'MAINTENANCE', 1, 'Data simulasi - Trackvision offline.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada_kelas (id, armadaId, katalogKelasId, createdAt, updatedAt) VALUES (4, 19, 7, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada (id, kodeArmada, platNomor, namaArmada, namaSopir, jenisTrayek, trayekId, kapasitasKursi, tahunArmada, status, isSimulasi, keterangan, tanggalInput, createdAt, updatedAt) VALUES (20, 'AKAP-005', 'BM 7941 TU', 'CAM (PRADA) [SIMULASI]', NULL, 'AKAP', 4, 30, 2022, 'AKTIF', 1, 'Data simulasi armada AKAP PKU-SUKABUMI.', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');
+INSERT OR IGNORE INTO armada_kelas (id, armadaId, katalogKelasId, createdAt, updatedAt) VALUES (5, 20, 1, '2026-12-30T20:56:14.231Z', '2026-12-30T20:56:14.231Z');

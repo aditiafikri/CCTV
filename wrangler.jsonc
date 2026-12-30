@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tam-cctv-monitoring",
+  "main": "backend/src/worker.ts",
+  "compatibility_date": "2026-04-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  // Frontend SPA (hasil build Vite di frontend/dist) + API di 1 domain Worker yang sama
+  "assets": {
+    "directory": "./frontend/dist",
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // Database Cloudflare D1 (SQLite serverless)
+  // Ganti REPLACE_WITH_YOUR_D1_DATABASE_ID dengan Database ID dari Cloudflare Dashboard
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tam-cctv-monitoring-db",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "backend/d1-migrations"
+    }
+  ],
+  // Opsional: aktifkan Cloudflare R2 untuk upload bukti video CCTV & dokumen PDF
+  // "r2_buckets": [
+  //   {
+  //     "binding": "BUCKET",
+  //     "bucket_name": "tam-cctv-storage"
+  //   }
+  // ],
+  // Variabel non-secret (JWT_SECRET wajib diset lewat Dashboard Secrets atau `wrangler secret put JWT_SECRET`)
+  "vars": {
+    "NODE_ENV": "production",
+    "JWT_EXPIRES_IN": "12h",
+    "COOKIE_NAME": "tam_session",
+    "COOKIE_SECURE": "true",
+    "CORS_ORIGIN": "*"
+  }
+}

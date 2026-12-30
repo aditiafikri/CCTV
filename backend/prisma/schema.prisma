@@ -1,0 +1,753 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================
+// ENUMS
+// =============================
+
+enum JenisTrayek {
+  AKDP
+  AKAP
+}
+
+enum StatusArmada {
+  AKTIF
+  MAINTENANCE
+  NONAKTIF
+}
+
+enum TipeTitik {
+  KEBERANGKATAN
+  PERANTARA
+  TRANSIT
+  TUJUAN
+}
+
+enum TingkatAnomali {
+  NORMAL
+  PERLU_PEMERIKSAAN
+  INDIKASI_PELANGGARAN
+}
+
+enum StatusReportPenumpang {
+  BELUM_DIPERIKSA
+  SEDANG_DIPERIKSA
+  OKE
+  NUMPANG_TRANSIT
+  TIDAK_ADA_SJ
+  TIDAK_ADA_CCTV
+  MANIFEST_BELUM_FIX
+  TIDAK_ADA_KETERANGAN
+  PERLU_INVESTIGASI
+  ADA_PELANGGARAN
+  PERJALANAN_OFF
+  SELESAI
+}
+
+enum StatusMaintenance {
+  PENDING
+  PROSES
+  MENUNGGU_SPAREPART
+  MENUNGGU_JADWAL_VISIT
+  COMPLETE
+}
+
+enum StatusPelanggaran {
+  BELUM_SELESAI
+  PROSES
+  MENUNGGU_KLARIFIKASI
+  MENUNGGU_KEPUTUSAN
+  SELESAI
+}
+
+enum KategoriBuktiFile {
+  VIDEO
+  DOKUMEN_PDF
+}
+
+enum UploadStatus {
+  PENDING
+  UPLOADING
+  COMPLETED
+  FAILED
+}
+
+enum TipeNotifikasi {
+  INFO
+  WARNING
+  DANGER
+  SUCCESS
+}
+
+// =============================
+// AUTH & RBAC
+// =============================
+
+model Role {
+  id              Int              @id @default(autoincrement())
+  code            String           @unique @db.VarChar(50)
+  name            String           @db.VarChar(100)
+  description     String?          @db.VarChar(255)
+  isSystem        Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  users           User[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id              Int              @id @default(autoincrement())
+  code            String           @unique @db.VarChar(100)
+  name            String           @db.VarChar(150)
+  module          String           @db.VarChar(80)
+  description     String?          @db.VarChar(255)
+  createdAt       DateTime         @default(now())
+
+  rolePermissions RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           Int        @id @default(autoincrement())
+  roleId       Int
+  permissionId Int
+  createdAt    DateTime   @default(now())
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id                 Int               @id @default(autoincrement())
+  username           String            @unique @db.VarChar(60)
+  email              String            @unique @db.VarChar(150)
+  fullName           String            @db.VarChar(150)
+  passwordHash       String            @db.VarChar(255)
+  phone              String?           @db.VarChar(30)
+  jabatan            String?           @db.VarChar(100)
+  isActive           Boolean           @default(true)
+  lastLoginAt        DateTime?
+  roleId             Int
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  deletedAt          DateTime?
+
+  role               Role              @relation(fields: [roleId], references: [id])
+  reportsMonitored   ReportPenumpang[] @relation("PicMonitoringReport")
+  pelanggaransPic    Pelanggaran[]     @relation("PicMonitoringPelanggaran")
+  buktiUploaded      BuktiCctv[]       @relation("PicUploadBukti")
+  activityLogs       ActivityLog[]
+  notifications      Notification[]
+  uploadSessions     UploadSession[]
+
+  @@index([roleId])
+  @@index([isActive])
+  @@map("users")
+}
+
+// =============================
+// MASTER DATA
+// =============================
+
+model Trayek {
+  id                Int                @id @default(autoincrement())
+  kodeTrayek        String             @unique @db.VarChar(40)
+  namaTrayek        String             @db.VarChar(150)
+  jenisTrayek       JenisTrayek
+  kotaAsal          String             @db.VarChar(100)
+  kotaTujuan        String             @db.VarChar(100)
+  jarakKm           Int?
+  estimasiJam       Decimal?           @db.Decimal(5, 2)
+  keterangan        String?            @db.Text
+  isActive          Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  deletedAt         DateTime?
+
+  titikPemeriksaan  TitikPemeriksaan[]
+  armadas           Armada[]
+  reportPenumpangs  ReportPenumpang[]
+  pelanggarans      Pelanggaran[]
+  okupansiSnapshots OkupansiSnapshot[]
+
+  @@index([jenisTrayek])
+  @@index([isActive])
+  @@map("trayek")
+}
+
+model TitikPemeriksaan {
+  id                    Int       @id @default(autoincrement())
+  trayekId              Int
+  urutan                Int
+  kodeTitik             String?   @db.VarChar(20)
+  namaTitik             String    @db.VarChar(100)
+  tipeTitik             TipeTitik @default(PERANTARA)
+  isCountedForOccupancy Boolean   @default(true)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  trayek                Trayek    @relation(fields: [trayekId], references: [id], onDelete: Cascade)
+
+  @@unique([trayekId, urutan])
+  @@map("titik_pemeriksaan")
+}
+
+model KatalogKelas {
+  id               Int               @id @default(autoincrement())
+  kodeSeri         String            @unique @db.VarChar(30)
+  namaSeri         String            @db.VarChar(80)
+  kategoriKelas    String            @db.VarChar(80)
+  jumlahSeat       Int
+  konfigurasiSeat  String            @db.VarChar(30)
+  fasilitas        Json
+  deskripsi        String?           @db.Text
+  warnaBadge       String            @default("#9A6B3F") @db.VarChar(20)
+  isActive         Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  deletedAt        DateTime?
+
+  armadaKelas      ArmadaKelas[]
+  reportPenumpangs ReportPenumpang[]
+  pelanggarans     Pelanggaran[]
+  buktiCctvs       BuktiCctv[]
+
+  @@index([isActive])
+  @@map("katalog_kelas")
+}
+
+model Armada {
+  id               Int               @id @default(autoincrement())
+  kodeArmada       String            @unique @db.VarChar(40)
+  platNomor        String            @unique @db.VarChar(30)
+  namaArmada       String            @db.VarChar(120)
+  namaSopir        String?           @db.VarChar(120)
+  jenisTrayek      JenisTrayek
+  trayekId         Int
+  kapasitasKursi   Int
+  tahunArmada      Int?
+  status           StatusArmada      @default(AKTIF)
+  isSimulasi       Boolean           @default(false)
+  keterangan       String?           @db.Text
+  tanggalInput     DateTime          @default(now())
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  deletedAt        DateTime?
+
+  trayek           Trayek            @relation(fields: [trayekId], references: [id])
+  armadaKelas      ArmadaKelas?
+  histories        ArmadaHistory[]
+  reportPenumpangs ReportPenumpang[]
+  maintenanceCctvs MaintenanceCctv[]
+  pelanggarans     Pelanggaran[]
+  buktiCctvs       BuktiCctv[]
+
+  @@index([jenisTrayek, status])
+  @@index([trayekId])
+  @@index([platNomor])
+  @@map("armada")
+}
+
+model ArmadaKelas {
+  id             Int          @id @default(autoincrement())
+  armadaId       Int          @unique
+  katalogKelasId Int
+  catatan        String?      @db.VarChar(255)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  armada         Armada       @relation(fields: [armadaId], references: [id], onDelete: Cascade)
+  katalogKelas   KatalogKelas @relation(fields: [katalogKelasId], references: [id])
+
+  @@index([katalogKelasId])
+  @@map("armada_kelas")
+}
+
+model ArmadaHistory {
+  id            Int      @id @default(autoincrement())
+  armadaId      Int
+  action        String   @db.VarChar(60)
+  changedByNama String   @db.VarChar(150)
+  changesJson   Json?
+  note          String?  @db.Text
+  createdAt     DateTime @default(now())
+
+  armada        Armada   @relation(fields: [armadaId], references: [id], onDelete: Cascade)
+
+  @@index([armadaId, createdAt])
+  @@map("armada_history")
+}
+
+// =============================
+// REPORT PENUMPANG
+// =============================
+
+model ReportPenumpang {
+  id                  Int                     @id @default(autoincrement())
+  nomorReport         String                  @unique @db.VarChar(50)
+  jenisTrayek         JenisTrayek
+  tanggalPerjalanan   DateTime                @db.Date
+  jamKeberangkatan    String                  @db.VarChar(10)
+  armadaId            Int?
+  isBackupArmada      Boolean                 @default(false)
+  backupArmadaLabel   String?                 @db.VarChar(150)
+  trayekId            Int
+  katalogKelasId      Int?
+  namaSopir           String                  @db.VarChar(120)
+  namaCrew            String?                 @db.VarChar(120)
+  picMonitoringId      Int?
+  picMonitoringNama    String                  @db.VarChar(120)
+  // Kolom Spreadsheet Harian (mode input cepat seperti Google Sheet PO TAM)
+  slotUrutan           Int?
+  arahRute             String?                 @db.VarChar(40)
+  warnaStatus          String                  @default("PUTIH") @db.VarChar(20)
+  loketVal             Int?
+  manifestVal          Int?
+  cctvVal              Int?
+  selisihTanya         Int?
+  jumlahNumpangTransit Int?
+  jumlahAkhirPku       Int?
+  jumlahAkhirDumai     Int?
+  // Kolom Agregat Kompatibilitas & Okupansi
+  totalLoket           Int                     @default(0)
+  totalManifest        Int                     @default(0)
+  totalCctv            Int                     @default(0)
+  selisihCctvManifest  Int                     @default(0)
+  selisihManifestLoket Int                     @default(0)
+  selisihCctvLoket     Int                     @default(0)
+  tingkatAnomali      TingkatAnomali          @default(NORMAL)
+  indikasiPesan       String?                 @db.VarChar(255)
+  statusReport        StatusReportPenumpang   @default(BELUM_DIPERIKSA)
+  isFinal             Boolean                 @default(false)
+  isSimulasi          Boolean                 @default(false)
+  catatan             String?                 @db.Text
+  hasilPemeriksaan    String?                 @db.Text
+  createdById         Int?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  deletedAt           DateTime?
+
+  armada              Armada?                 @relation(fields: [armadaId], references: [id])
+  trayek              Trayek                  @relation(fields: [trayekId], references: [id])
+  katalogKelas        KatalogKelas?           @relation(fields: [katalogKelasId], references: [id])
+  picMonitoring       User?                   @relation("PicMonitoringReport", fields: [picMonitoringId], references: [id])
+  titiks              ReportPenumpangTitik[]
+  details             ReportPenumpangDetail[]
+  pelanggaran         Pelanggaran?
+  buktiLinks          BuktiReportLink[]
+
+  @@index([jenisTrayek, tanggalPerjalanan])
+  @@index([armadaId])
+  @@index([trayekId])
+  @@index([statusReport])
+  @@index([tingkatAnomali])
+  @@map("report_penumpang")
+}
+
+model ReportPenumpangTitik {
+  id                   Int             @id @default(autoincrement())
+  reportId             Int
+  urutan               Int
+  namaTitik            String          @db.VarChar(100)
+  kodeTitik            String?         @db.VarChar(20)
+  isTransit            Boolean         @default(false)
+  jumlahLoket          Int             @default(0)
+  jumlahManifest       Int             @default(0)
+  jumlahCctv           Int             @default(0)
+  selisihCctvManifest  Int             @default(0)
+  selisihManifestLoket Int             @default(0)
+  selisihCctvLoket     Int             @default(0)
+  keterangan           String?         @db.VarChar(255)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  report               ReportPenumpang @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, urutan])
+  @@index([namaTitik])
+  @@map("report_penumpang_titik")
+}
+
+model ReportPenumpangDetail {
+  id            Int             @id @default(autoincrement())
+  reportId      Int
+  tipe          String          @db.VarChar(30) // HISTORY | ATTACHMENT
+  judul         String          @db.VarChar(150)
+  catatan       String?         @db.Text
+  fileName      String?         @db.VarChar(255)
+  storageKey    String?         @db.VarChar(500)
+  mimeType      String?         @db.VarChar(100)
+  fileSize      BigInt?
+  changesJson   Json?
+  createdByNama String          @db.VarChar(120)
+  createdAt     DateTime        @default(now())
+
+  report        ReportPenumpang @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, tipe])
+  @@map("report_penumpang_detail")
+}
+
+// =============================
+// MAINTENANCE CCTV
+// =============================
+
+model MaintenanceCctv {
+  id                Int                  @id @default(autoincrement())
+  nomorLaporan      String               @unique @db.VarChar(50)
+  armadaId          Int
+  jenisTrayek       JenisTrayek
+  jenisMasalah      String               @db.VarChar(120)
+  tanggalLaporan    DateTime             @db.Date
+  teknisiPic        String               @db.VarChar(120)
+  tanggalVisit      DateTime?            @db.Date
+  keterangan        String               @db.Text
+  catatanTeknisi    String?              @db.Text
+  status            StatusMaintenance    @default(PENDING)
+  fotoKondisiName   String?              @db.VarChar(255)
+  fotoKondisiPath   String?              @db.VarChar(500)
+  fotoPerbaikanName String?              @db.VarChar(255)
+  fotoPerbaikanPath String?              @db.VarChar(500)
+  tanggalSelesai    DateTime?
+  verifikatorNama   String?              @db.VarChar(120)
+  catatanVerifikasi String?              @db.Text
+  isArchived        Boolean              @default(false)
+  archivedAt        DateTime?
+  isSimulasi        Boolean              @default(false)
+  createdById       Int?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  deletedAt         DateTime?
+
+  armada            Armada               @relation(fields: [armadaId], references: [id])
+  histories         MaintenanceHistory[]
+
+  @@index([jenisTrayek, isArchived, status])
+  @@index([armadaId])
+  @@index([tanggalLaporan])
+  @@map("maintenance_cctv")
+}
+
+model MaintenanceHistory {
+  id            Int             @id @default(autoincrement())
+  maintenanceId Int
+  action        String          @db.VarChar(60)
+  statusSebelum String?         @db.VarChar(50)
+  statusSesudah String?         @db.VarChar(50)
+  catatan       String?         @db.Text
+  createdByNama String          @db.VarChar(120)
+  createdAt     DateTime        @default(now())
+
+  maintenance   MaintenanceCctv @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
+
+  @@index([maintenanceId, createdAt])
+  @@map("maintenance_history")
+}
+
+// =============================
+// PELANGGARAN
+// =============================
+
+model Pelanggaran {
+  id                     Int                    @id @default(autoincrement())
+  nomorLaporan           String                 @unique @db.VarChar(50)
+  jenisTrayek            JenisTrayek
+  armadaId               Int
+  reportPenumpangId      Int?                   @unique
+  trayekId               Int
+  katalogKelasId         Int?
+  namaSopir              String                 @db.VarChar(120)
+  namaCrew               String?                @db.VarChar(120)
+  tanggalKejadian        DateTime               @db.Date
+  jamKeberangkatan       String?                @db.VarChar(10)
+  picMonitoringId        Int?
+  picMonitoringNama      String                 @db.VarChar(120)
+  jenisPelanggaran       String                 @db.VarChar(120)
+  jumlahPenumpangTerkait Int                    @default(0)
+  lokasiKejadian         String?                @db.VarChar(150)
+  selisihPenumpang       Int                    @default(0)
+  findingReport          String                 @db.Text
+  actionPlan             String                 @db.Text
+  result                 String?                @db.VarChar(100)
+  resultDetail           String?                @db.Text
+  status                 StatusPelanggaran      @default(BELUM_SELESAI)
+  isSimulasi             Boolean                @default(false)
+  createdById            Int?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  deletedAt              DateTime?
+
+  armada                 Armada                 @relation(fields: [armadaId], references: [id])
+  reportPenumpang        ReportPenumpang?       @relation(fields: [reportPenumpangId], references: [id])
+  trayek                 Trayek                 @relation(fields: [trayekId], references: [id])
+  katalogKelas           KatalogKelas?          @relation(fields: [katalogKelasId], references: [id])
+  picMonitoring          User?                  @relation("PicMonitoringPelanggaran", fields: [picMonitoringId], references: [id])
+  histories              PelanggaranHistory[]
+  buktiLinks             BuktiPelanggaranLink[]
+
+  @@index([jenisTrayek, status])
+  @@index([armadaId])
+  @@index([tanggalKejadian])
+  @@map("pelanggaran")
+}
+
+model PelanggaranHistory {
+  id            Int         @id @default(autoincrement())
+  pelanggaranId Int
+  action        String      @db.VarChar(60)
+  statusSebelum String?     @db.VarChar(50)
+  statusSesudah String?     @db.VarChar(50)
+  catatan       String      @db.Text
+  fileName      String?     @db.VarChar(255)
+  storageKey    String?     @db.VarChar(500)
+  mimeType      String?     @db.VarChar(100)
+  createdByNama String      @db.VarChar(120)
+  createdAt     DateTime    @default(now())
+
+  pelanggaran   Pelanggaran @relation(fields: [pelanggaranId], references: [id], onDelete: Cascade)
+
+  @@index([pelanggaranId, createdAt])
+  @@map("pelanggaran_history")
+}
+
+// =============================
+// BUKTI CCTV & PUBLIC SHARE
+// =============================
+
+model BuktiCctv {
+  id               Int                    @id @default(autoincrement())
+  kodeBukti        String                 @unique @db.VarChar(50)
+  judul            String                 @db.VarChar(200)
+  armadaId         Int
+  jenisTrayek      JenisTrayek
+  katalogKelasId   Int?
+  tanggalKejadian  DateTime               @db.Date
+  jamKejadian      String                 @db.VarChar(10)
+  ruteLabel        String                 @db.VarChar(150)
+  namaSopir        String                 @db.VarChar(120)
+  namaCrew         String?                @db.VarChar(120)
+  picPengunggahId  Int?
+  picPengunggahNama String                @db.VarChar(120)
+  catatan          String?                @db.Text
+  isSimulasi       Boolean                @default(false)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  deletedAt        DateTime?
+
+  armada           Armada                 @relation(fields: [armadaId], references: [id])
+  katalogKelas     KatalogKelas?          @relation(fields: [katalogKelasId], references: [id])
+  picPengunggah    User?                  @relation("PicUploadBukti", fields: [picPengunggahId], references: [id])
+  files            BuktiCctvFile[]
+  reportLinks      BuktiReportLink[]
+  pelanggaranLinks BuktiPelanggaranLink[]
+  shareTokens      PublicShareToken[]
+  uploadSessions   UploadSession[]
+
+  @@index([jenisTrayek, tanggalKejadian])
+  @@index([armadaId])
+  @@map("bukti_cctv")
+}
+
+model BuktiCctvFile {
+  id             Int               @id @default(autoincrement())
+  buktiCctvId    Int
+  kategori       KategoriBuktiFile
+  subKategori    String?           @db.VarChar(80) // Video CCTV | Berita Acara | Manifest | Surat Jalan | Dokumen Investigasi
+  originalName   String            @db.VarChar(255)
+  storageKey     String            @db.VarChar(500)
+  storageDriver  String            @default("local") @db.VarChar(20)
+  mimeType       String            @db.VarChar(100)
+  fileSize       BigInt
+  durationSec    Int?
+  checksumSha256 String?           @db.VarChar(64)
+  uploadStatus   UploadStatus      @default(COMPLETED)
+  createdAt      DateTime          @default(now())
+
+  buktiCctv      BuktiCctv         @relation(fields: [buktiCctvId], references: [id], onDelete: Cascade)
+
+  @@index([buktiCctvId, kategori])
+  @@map("bukti_cctv_files")
+}
+
+model BuktiReportLink {
+  id                Int             @id @default(autoincrement())
+  buktiCctvId       Int
+  reportPenumpangId Int
+  createdAt         DateTime        @default(now())
+
+  buktiCctv         BuktiCctv       @relation(fields: [buktiCctvId], references: [id], onDelete: Cascade)
+  reportPenumpang   ReportPenumpang @relation(fields: [reportPenumpangId], references: [id], onDelete: Cascade)
+
+  @@unique([buktiCctvId, reportPenumpangId])
+  @@map("bukti_report_links")
+}
+
+model BuktiPelanggaranLink {
+  id            Int         @id @default(autoincrement())
+  buktiCctvId   Int
+  pelanggaranId Int
+  createdAt     DateTime    @default(now())
+
+  buktiCctv     BuktiCctv   @relation(fields: [buktiCctvId], references: [id], onDelete: Cascade)
+  pelanggaran   Pelanggaran @relation(fields: [pelanggaranId], references: [id], onDelete: Cascade)
+
+  @@unique([buktiCctvId, pelanggaranId])
+  @@map("bukti_pelanggaran_links")
+}
+
+model PublicShareToken {
+  id             Int                    @id @default(autoincrement())
+  buktiCctvId    Int
+  token          String                 @unique @db.VarChar(80)
+  label          String?                @db.VarChar(120)
+  isActive       Boolean                @default(true)
+  isRevoked      Boolean                @default(false)
+  allowDownload  Boolean                @default(true)
+  expiresAt      DateTime?
+  accessCount    Int                    @default(0)
+  lastAccessedAt DateTime?
+  createdByNama  String?                @db.VarChar(120)
+  revokedAt      DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  buktiCctv      BuktiCctv              @relation(fields: [buktiCctvId], references: [id], onDelete: Cascade)
+  accessLogs     PublicShareAccessLog[]
+
+  @@index([buktiCctvId])
+  @@index([isActive, isRevoked, expiresAt])
+  @@map("public_share_tokens")
+}
+
+model PublicShareAccessLog {
+  id          Int              @id @default(autoincrement())
+  shareId     Int
+  action      String           @db.VarChar(40) // VIEW | STREAM | DOWNLOAD
+  fileName    String?          @db.VarChar(255)
+  ipAddress   String?          @db.VarChar(60)
+  userAgent   String?          @db.VarChar(255)
+  accessedAt  DateTime         @default(now())
+
+  shareToken  PublicShareToken @relation(fields: [shareId], references: [id], onDelete: Cascade)
+
+  @@index([shareId, accessedAt])
+  @@map("public_share_access_logs")
+}
+
+model UploadSession {
+  id             Int               @id @default(autoincrement())
+  uploadId       String            @unique @db.VarChar(80)
+  buktiCctvId    Int
+  userId         Int?
+  kategori       KategoriBuktiFile
+  subKategori    String?           @db.VarChar(80)
+  originalName   String            @db.VarChar(255)
+  mimeType       String            @db.VarChar(100)
+  totalSize      BigInt
+  chunkSize      Int
+  totalChunks    Int
+  uploadedChunks Json
+  status         UploadStatus      @default(UPLOADING)
+  expiresAt      DateTime
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  buktiCctv      BuktiCctv         @relation(fields: [buktiCctvId], references: [id], onDelete: Cascade)
+  user           User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([buktiCctvId])
+  @@index([status, expiresAt])
+  @@map("upload_sessions")
+}
+
+// =============================
+// OKUPANSI, LOG, NOTIFIKASI, SETTINGS
+// =============================
+
+model OkupansiSnapshot {
+  id             Int         @id @default(autoincrement())
+  jenisTrayek    JenisTrayek
+  bulan          Int
+  tahun          Int
+  trayekId       Int?
+  totalTrip      Int         @default(0)
+  totalLoket     Int         @default(0)
+  totalManifest  Int         @default(0)
+  totalCctv      Int         @default(0)
+  totalSelisih   Int         @default(0)
+  tripSesuai     Int         @default(0)
+  tripAnomali    Int         @default(0)
+  snapshotJson   Json?
+  generatedAt    DateTime    @default(now())
+
+  trayek         Trayek?     @relation(fields: [trayekId], references: [id], onDelete: SetNull)
+
+  @@index([jenisTrayek, tahun, bulan])
+  @@map("okupansi_snapshot")
+}
+
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  userNama    String   @db.VarChar(120)
+  userRole    String?  @db.VarChar(60)
+  action      String   @db.VarChar(80)
+  module      String   @db.VarChar(80)
+  entityType  String?  @db.VarChar(80)
+  entityId    String?  @db.VarChar(60)
+  description String   @db.VarChar(500)
+  metadata    Json?
+  ipAddress   String?  @db.VarChar(60)
+  createdAt   DateTime @default(now())
+
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([module, createdAt])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+model Notification {
+  id        Int            @id @default(autoincrement())
+  userId    Int?           // null = broadcast semua admin/operator
+  type      TipeNotifikasi @default(INFO)
+  module    String         @db.VarChar(60)
+  title     String         @db.VarChar(180)
+  message   String         @db.VarChar(500)
+  linkPath  String?        @db.VarChar(255)
+  isRead    Boolean        @default(false)
+  createdAt DateTime       @default(now())
+
+  user      User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model SystemSetting {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique @db.VarChar(100)
+  value       Json
+  category    String   @default("general") @db.VarChar(60)
+  description String?  @db.VarChar(255)
+  updatedBy   String?  @db.VarChar(120)
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@map("system_settings")
+}

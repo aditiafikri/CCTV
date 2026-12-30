@@ -1,0 +1,24 @@
+{
+  "name": "tam-cctv-monitoring",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistem Monitoring CCTV Armada PO TAM (Full-Stack Cloudflare Workers + D1 & Local Node/MySQL)",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "build:frontend": "npm --prefix frontend run build",
+    "prisma:generate:d1": "npm --prefix backend run prisma:generate:d1",
+    "prisma:generate:mysql": "npm --prefix backend run prisma:generate",
+    "build:cf": "npm run prisma:generate:d1 && npm run build:frontend",
+    "cf:types": "wrangler types",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "npm run build:cf && wrangler deploy",
+    "cf:d1:migrate:local": "wrangler d1 migrations apply tam-cctv-monitoring-db --local",
+    "cf:d1:migrate:remote": "wrangler d1 migrations apply tam-cctv-monitoring-db --remote",
+    "cf:d1:seed:local": "wrangler d1 execute tam-cctv-monitoring-db --local --file=backend/d1-migrations/seed.sql",
+    "cf:d1:seed:remote": "wrangler d1 execute tam-cctv-monitoring-db --remote --file=backend/d1-migrations/seed.sql"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261227.1",
+    "wrangler": "^4.177.0"
+  }
+}
