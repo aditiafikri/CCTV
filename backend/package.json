@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "prisma:generate": "prisma generate",
+    "postinstall": "node scripts/patch-iconv-lite.js",
     "prisma:generate:d1": "prisma generate --schema=prisma/schema.d1.prisma",
     "prisma:validate": "prisma validate",
     "prisma:migrate": "prisma migrate deploy",

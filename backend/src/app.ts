@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env';
 import { apiLimiter } from './middleware/rateLimit.middleware';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware';
+import { edgeBodyParser } from './middleware/bodyParser.middleware';
 
 import authRoutes from './modules/auth.routes';
 import dashboardRoutes from './modules/dashboard.routes';
@@ -48,8 +49,7 @@ export function createApp() {
     })
   );
   app.use(cookieParser());
-  app.use(express.json({ limit: '5mb' }));
-  app.use(express.urlencoded({ extended: true }));
+  app.use(edgeBodyParser(5 * 1024 * 1024));
 
   app.get('/api/health', (_req, res) => {
     res.json({
