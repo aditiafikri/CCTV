@@ -10,7 +10,7 @@ export const SeriBadge: React.FC<{ kodeSeri?: string | null; warna?: string | nu
   return (
     <span
       className="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase text-white shadow-sm whitespace-nowrap"
-      style={{ backgroundColor: warna || '#9A6B3F' }}
+      style={{ backgroundColor: warna || '#2563EB' }}
     >
       {kodeSeri}
     </span>
@@ -64,15 +64,15 @@ export const TrayekBadge: React.FC<{ jenis: 'AKDP' | 'AKAP' }> = ({ jenis }) => 
 
 export const TamLogo: React.FC<{ compact?: boolean; light?: boolean }> = ({ compact = false, light = false }) => (
   <div className="flex items-center gap-2.5 select-none">
-    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-tam-gold via-tam-bronze to-tam-brown-700 text-tam-brown-950 font-extrabold text-xs tracking-tighter shadow-md border border-tam-gold-light/50">
-      TAM
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-md border border-white/60 overflow-hidden">
+      <img src="/tam-logo.png" alt="Logo PO TAM" className="h-full w-full object-contain" />
     </div>
     {!compact && (
       <div className="leading-tight min-w-0">
         <div className={`text-sm font-extrabold tracking-tight truncate ${light ? 'text-white' : 'text-tam-brown-900'}`}>
           PO TAM CCTV
         </div>
-        <div className={`text-[10px] font-medium truncate ${light ? 'text-tam-gold-light/85' : 'text-tam-muted'}`}>
+        <div className={`text-[10px] font-medium truncate ${light ? 'text-sky-200/85' : 'text-tam-muted'}`}>
           PT. Tunas Antarnusa Muda
         </div>
       </div>

@@ -19,9 +19,9 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const variants: Record<string, string> = {
-    primary: 'bg-tam-brown-800 text-white hover:bg-tam-brown-700 border border-transparent shadow-sm',
-    gold: 'bg-tam-gold text-tam-brown-950 hover:bg-tam-gold-light font-semibold border border-tam-gold-dark/30 shadow-sm',
-    secondary: 'bg-tam-gold-soft text-tam-brown-800 hover:bg-amber-100 border border-tam-gold/40',
+    primary: 'bg-tam-brown-900 text-white hover:bg-tam-brown-800 border border-transparent shadow-sm',
+    gold: 'bg-gradient-to-r from-sky-600 to-blue-600 text-white hover:from-sky-700 hover:to-blue-700 font-semibold border border-sky-500/30 shadow-sm',
+    secondary: 'bg-tam-gold-soft text-tam-bronze-dark hover:bg-sky-200/70 border border-sky-200',
     outline: 'bg-white text-tam-brown-800 hover:bg-tam-canvas border border-tam-sand',
     ghost: 'bg-transparent text-tam-brown-700 hover:bg-tam-sand/50',
     danger: 'bg-red-600 text-white hover:bg-red-700 border border-transparent',

@@ -87,27 +87,45 @@ interface DashboardSummary {
   aktivitasTerbaru: ActivityLog[];
 }
 
-const PIE_COLORS = ['#9A6B3F', '#D4A44C', '#4E3120', '#B58454', '#7C6C5E', '#6B4226'];
+const PIE_COLORS = ['#2563EB', '#0EA5E9', '#142D50', '#6366F1', '#06B6D4', '#3B82F6'];
 
 const CHART_TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: '#2B1A11',
-  border: '1px solid rgba(212, 164, 76, 0.4)',
+  backgroundColor: '#0D1E36',
+  border: '1px solid rgba(14, 165, 233, 0.45)',
   borderRadius: '12px',
-  color: '#FAF2E0',
+  color: '#F0F9FF',
   fontSize: '12px',
-  boxShadow: '0 10px 25px -5px rgba(30, 17, 10, 0.35)',
+  boxShadow: '0 10px 25px -5px rgba(7, 18, 34, 0.35)',
 };
 
 const CHART_TOOLTIP_LABEL_STYLE: React.CSSProperties = {
-  color: '#E6C174',
+  color: '#7DD3FC',
   fontWeight: 700,
   marginBottom: '4px',
 };
 
 const CHART_TOOLTIP_ITEM_STYLE: React.CSSProperties = {
-  color: '#FAF2E0',
+  color: '#F0F9FF',
   padding: '1px 0',
 };
+
+function formatWibClock(d: Date): { time: string; date: string } {
+  const time = new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta',
+  }).format(d);
+  const date = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(d);
+  return { time, date };
+}
 
 function getGreeting(): string {
   const hour = Number(
@@ -232,6 +250,14 @@ export const DashboardPage: React.FC = () => {
   const [tahun, setTahun] = useState(new Date().getFullYear());
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const liveClock = useMemo(() => formatWibClock(now), [now]);
 
   const fetchData = async (yr: number) => {
     setLoading(true);
@@ -304,87 +330,116 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* HERO WELCOME & COMMAND BANNER */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-tam-brown-950 via-tam-brown-900 to-tam-brown-800 border border-tam-gold/30 p-5 sm:p-6 text-white shadow-elevated">
-        {/* Decorative gold radial glows */}
-        <div className="pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full bg-tam-gold/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-52 w-52 rounded-full bg-tam-bronze/20 blur-3xl" />
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B192C] via-[#153564] to-[#1D4ED8] border border-sky-400/25 p-5 sm:p-6 text-white shadow-elevated">
+        {/* Decorative glows & faint logo watermark */}
+        <div className="pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-52 w-52 rounded-full bg-blue-500/25 blur-3xl" />
+        <img
+          src="/tam-logo.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -right-6 -bottom-10 h-56 w-56 object-contain opacity-[0.08] brightness-0 invert"
+        />
 
         <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-2.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-tam-gold/15 border border-tam-gold/35 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-tam-gold-light">
-              <Sparkles className="h-3 w-3 text-tam-gold" />
-              Pusat Kendali Operasional PO TAM
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-              {getGreeting()}, <span className="text-tam-gold-light">{user?.fullName || 'Operator'}</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-stone-200/85 max-w-2xl leading-relaxed">
-              Pantau kesesuaian penumpang Loket, Manifest, dan CCTV seluruh armada AKDP &amp; AKAP PT. Tunas Antarnusa Muda secara real-time langsung dari database.
-            </p>
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="hidden sm:flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white p-2 shadow-lg ring-4 ring-white/15 overflow-hidden mt-1">
+              <img src="/tam-logo.png" alt="Logo PO TAM" className="h-full w-full object-contain" />
+            </div>
+            <div className="space-y-2 min-w-0">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[10px] font-bold tracking-wide text-sky-100 backdrop-blur-sm">
+                <Sparkles className="h-3 w-3 text-sky-300" />
+                {liveClock.date} • Pusat Kendali Operasional
+              </span>
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-tight">
+                {getGreeting()}, <span className="text-sky-200">{user?.fullName || 'Operator'}</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-sky-100/80 max-w-2xl leading-relaxed">
+                Sistem Monitoring CCTV Armada AKDP &amp; AKAP PT. Tunas Antarnusa Muda secara real-time.
+              </p>
 
-            {/* Live Health Summary Chips */}
-            <div className="flex flex-wrap items-center gap-2 pt-1.5">
-              <div className="inline-flex items-center gap-2 rounded-xl bg-white/[0.08] border border-white/10 px-3 py-1.5 text-xs backdrop-blur-sm">
-                <Bus className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="text-stone-300">Armada Aktif</span>
-                <strong className="text-white tabular-nums">
-                  {data.statistikArmada.aktif}/{data.statistikArmada.totalSeluruh}
-                </strong>
-                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                  {metrics.armadaAktifPct}%
-                </span>
-              </div>
+              {/* Live Health Summary Chips */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="inline-flex items-center gap-2 rounded-xl bg-white/[0.09] border border-white/15 px-3 py-1.5 text-xs backdrop-blur-sm">
+                  <Bus className="h-3.5 w-3.5 text-emerald-300" />
+                  <span className="text-sky-100/85">Armada Aktif</span>
+                  <strong className="text-white tabular-nums">
+                    {data.statistikArmada.aktif}/{data.statistikArmada.totalSeluruh}
+                  </strong>
+                  <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                    {metrics.armadaAktifPct}%
+                  </span>
+                </div>
 
-              <div className="inline-flex items-center gap-2 rounded-xl bg-white/[0.08] border border-white/10 px-3 py-1.5 text-xs backdrop-blur-sm">
-                <ClipboardCheck className="h-3.5 w-3.5 text-tam-gold" />
-                <span className="text-stone-300">Monitoring</span>
-                <strong className="text-tam-gold-light tabular-nums">{metrics.monitoringPct}%</strong>
-              </div>
+                <div className="inline-flex items-center gap-2 rounded-xl bg-white/[0.09] border border-white/15 px-3 py-1.5 text-xs backdrop-blur-sm">
+                  <ClipboardCheck className="h-3.5 w-3.5 text-sky-300" />
+                  <span className="text-sky-100/85">Monitoring</span>
+                  <strong className="text-sky-200 tabular-nums">{metrics.monitoringPct}%</strong>
+                </div>
 
-              <div className="inline-flex items-center gap-2 rounded-xl bg-white/[0.08] border border-white/10 px-3 py-1.5 text-xs backdrop-blur-sm">
-                <ShieldCheck className="h-3.5 w-3.5 text-sky-300" />
-                <span className="text-stone-300">CCTV Sehat</span>
-                <strong className="text-white tabular-nums">
-                  {data.statistikMaintenance.armadaNormal}/{data.statistikArmada.totalSeluruh}
-                </strong>
-                <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
-                  {metrics.cctvSehatPct}%
-                </span>
+                <div className="inline-flex items-center gap-2 rounded-xl bg-white/[0.09] border border-white/15 px-3 py-1.5 text-xs backdrop-blur-sm">
+                  <ShieldCheck className="h-3.5 w-3.5 text-cyan-300" />
+                  <span className="text-sky-100/85">CCTV Sehat</span>
+                  <strong className="text-white tabular-nums">
+                    {data.statistikMaintenance.armadaNormal}/{data.statistikArmada.totalSeluruh}
+                  </strong>
+                  <span className="rounded bg-cyan-500/25 px-1.5 py-0.5 text-[10px] font-bold text-cyan-100">
+                    {metrics.cctvSehatPct}%
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Controls */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <select
-              value={tahun}
-              onChange={(e) => setTahun(Number(e.target.value))}
-              aria-label="Pilih tahun data dashboard"
-              className="rounded-xl border border-tam-gold/40 bg-tam-brown-950/80 px-3.5 py-2 text-xs font-bold text-tam-gold-light focus:border-tam-gold focus:outline-none focus:ring-2 focus:ring-tam-gold/30 cursor-pointer"
-            >
-              {[2024, 2025, 2026, 2027].map((y) => (
-                <option key={y} value={y} className="bg-tam-brown-900 text-white">
-                  Tahun {y}
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="gold"
-              size="sm"
-              onClick={() => fetchData(tahun)}
-              loading={loading}
-              className="rounded-xl px-4 py-2"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Segarkan Data
-            </Button>
+          {/* Right Live Clock Card + Controls */}
+          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
+            <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-4 py-2.5 text-left lg:text-right min-w-[164px]">
+              <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-300">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                </span>
+                LIVE TIME
+              </div>
+              <div className="text-2xl font-extrabold font-mono tracking-wider text-white tabular-nums leading-tight mt-0.5">
+                {liveClock.time}
+              </div>
+              <div className="text-[10px] text-sky-100/75 mt-0.5">
+                WIB • Real-Time Database
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <select
+                value={tahun}
+                onChange={(e) => setTahun(Number(e.target.value))}
+                aria-label="Pilih tahun data dashboard"
+                className="rounded-xl border border-white/25 bg-[#0B192C]/65 px-3 py-2 text-xs font-bold text-sky-100 focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-400/30 cursor-pointer"
+              >
+                {[2024, 2025, 2026, 2027].map((y) => (
+                  <option key={y} value={y} className="bg-[#0D1E36] text-white">
+                    Tahun {y}
+                  </option>
+                ))}
+              </select>
+              <Button
+                variant="gold"
+                size="sm"
+                onClick={() => fetchData(tahun)}
+                loading={loading}
+                className="rounded-xl px-3.5 py-2 border-white/20"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Segarkan
+              </Button>
+            </div>
           </div>
         </div>
 
         {/* Interactive Quick Actions Strip */}
         {quickActions.length > 0 && (
-          <div className="relative mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-tam-gold-light/70 mr-1">
+          <div className="relative mt-5 pt-4 border-t border-white/15 flex flex-wrap items-center gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-sky-200/80 mr-1">
               Akses Cepat:
             </span>
             {quickActions.map((qa) => {
@@ -394,9 +449,9 @@ export const DashboardPage: React.FC = () => {
                   key={qa.label}
                   type="button"
                   onClick={() => navigate(qa.to)}
-                  className="group inline-flex items-center gap-1.5 rounded-lg bg-white/[0.07] hover:bg-tam-gold hover:text-tam-brown-950 border border-white/15 hover:border-tam-gold px-2.5 py-1.5 text-[11px] font-semibold text-stone-100 transition-all"
+                  className="group inline-flex items-center gap-1.5 rounded-lg bg-white/[0.08] hover:bg-white hover:text-tam-brown-900 border border-white/15 hover:border-white px-2.5 py-1.5 text-[11px] font-semibold text-sky-50 transition-all"
                 >
-                  <Icon className="h-3.5 w-3.5 text-tam-gold group-hover:text-tam-brown-950 transition-colors" />
+                  <Icon className="h-3.5 w-3.5 text-sky-300 group-hover:text-tam-bronze transition-colors" />
                   <span>{qa.label}</span>
                 </button>
               );
@@ -563,23 +618,23 @@ export const DashboardPage: React.FC = () => {
               <AreaChart data={data.grafik.penumpangBulanan}>
                 <defs>
                   <linearGradient id="cctvAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#D4A44C" stopOpacity={0.42} />
-                    <stop offset="95%" stopColor="#9A6B3F" stopOpacity={0.03} />
+                    <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.38} />
+                    <stop offset="95%" stopColor="#2563EB" stopOpacity={0.03} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E6DDD2" vertical={false} />
-                <XAxis dataKey="bulan" tick={{ fontSize: 11, fill: '#6B5B4E' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#6B5B4E' }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DCE5F0" vertical={false} />
+                <XAxis dataKey="bulan" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Area
                   type="monotone"
                   dataKey="cctv"
                   name="Penumpang CCTV"
-                  stroke="#9A6B3F"
+                  stroke="#2563EB"
                   strokeWidth={2.5}
                   fill="url(#cctvAreaGrad)"
-                  activeDot={{ r: 5, fill: '#D4A44C', stroke: '#2B1A11', strokeWidth: 2 }}
+                  activeDot={{ r: 5, fill: '#0EA5E9', stroke: '#0D1E36', strokeWidth: 2 }}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -608,13 +663,13 @@ export const DashboardPage: React.FC = () => {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.grafik.penumpangBulanan}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E6DDD2" vertical={false} />
-                <XAxis dataKey="bulan" tick={{ fontSize: 11, fill: '#6B5B4E' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#6B5B4E' }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DCE5F0" vertical={false} />
+                <XAxis dataKey="bulan" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="manifest" name="Manifest" fill="#4E3120" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="cctv" name="CCTV" fill="#D4A44C" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="manifest" name="Manifest" fill="#142D50" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="cctv" name="CCTV" fill="#0EA5E9" radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -633,13 +688,13 @@ export const DashboardPage: React.FC = () => {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.grafik.pelanggaranBulanan}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E6DDD2" vertical={false} />
-                <XAxis dataKey="bulan" tick={{ fontSize: 11, fill: '#6B5B4E' }} axisLine={false} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#6B5B4E' }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DCE5F0" vertical={false} />
+                <XAxis dataKey="bulan" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="akdp" name="AKDP" stackId="a" fill="#D4A44C" />
-                <Bar dataKey="akap" name="AKAP" stackId="a" fill="#B91C1C" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="akdp" name="AKDP" stackId="a" fill="#0EA5E9" />
+                <Bar dataKey="akap" name="AKAP" stackId="a" fill="#E11D48" radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -721,13 +776,13 @@ export const DashboardPage: React.FC = () => {
               <BarChart data={data.grafik.tripPerTrayek} layout="vertical">
                 <defs>
                   <linearGradient id="tripBarGrad" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#4E3120" />
-                    <stop offset="100%" stopColor="#D4A44C" />
+                    <stop offset="0%" stopColor="#142D50" />
+                    <stop offset="100%" stopColor="#0EA5E9" />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E6DDD2" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#6B5B4E' }} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="trayek" width={98} tick={{ fontSize: 10, fill: '#3A2316', fontWeight: 600 }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DCE5F0" horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="trayek" width={98} tick={{ fontSize: 10, fill: '#0D1E36', fontWeight: 600 }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={CHART_TOOLTIP_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} />
                 <Bar dataKey="jumlahTrip" name="Jumlah Trip" fill="url(#tripBarGrad)" radius={[0, 6, 6, 0]} barSize={20} />
               </BarChart>

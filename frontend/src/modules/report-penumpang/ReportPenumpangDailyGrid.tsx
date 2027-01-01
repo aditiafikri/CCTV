@@ -1635,7 +1635,7 @@ export const ReportPenumpangDailyGrid = React.forwardRef<ReportGridHandle, Props
               <Button variant="gold" size="sm" loading={saving} onClick={handleSaveAll} className="shadow-sm px-4">
                 <Save className="h-3.5 w-3.5" />
                 <span>Simpan Semua</span>
-                <kbd className="hidden sm:inline-block rounded bg-tam-brown-900/15 px-1.5 py-0.5 text-[10px] font-mono font-bold text-tam-brown-950">
+                <kbd className="hidden sm:inline-block rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-mono font-bold text-white">
                   Ctrl+S
                 </kbd>
                 {dirty && <span className="h-2 w-2 rounded-full bg-red-600 ring-2 ring-white" />}

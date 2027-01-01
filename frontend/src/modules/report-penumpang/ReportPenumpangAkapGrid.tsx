@@ -1533,7 +1533,7 @@ export const ReportPenumpangAkapGrid = React.forwardRef<ReportGridHandle, Props>
               <Button variant="gold" size="sm" loading={saving} onClick={handleSaveAll} className="shadow-sm px-4">
                 <Save className="h-3.5 w-3.5" />
                 <span>Simpan Semua</span>
-                <kbd className="hidden sm:inline-block rounded bg-tam-brown-900/15 px-1.5 py-0.5 text-[10px] font-mono font-bold text-tam-brown-950">
+                <kbd className="hidden sm:inline-block rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-mono font-bold text-white">
                   Ctrl+S
                 </kbd>
                 {dirty && <span className="h-2 w-2 rounded-full bg-red-600 ring-2 ring-white" />}
@@ -2325,7 +2325,7 @@ export const ReportPenumpangAkapGrid = React.forwardRef<ReportGridHandle, Props>
                   >
                     Grand Total Jumlah Akhir Penumpang AKAP
                   </td>
-                  <td className="border border-tam-brown-800 bg-tam-gold text-tam-brown-950 px-1 py-2 text-center font-mono text-sm">
+                  <td className="border border-tam-brown-800 bg-tam-gold text-white px-1 py-2 text-center font-mono text-sm">
                     {summary.totalAkhir}
                   </td>
                   <td className="border border-tam-brown-800" />

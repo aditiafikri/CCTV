@@ -130,7 +130,7 @@ export const PublicOkupansiPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <a
               href={`/api/public/okupansi/${token}/pdf`}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-tam-gold text-tam-brown-950 hover:bg-tam-gold-light px-3.5 py-2 text-xs font-bold shadow-sm transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white hover:from-sky-400 hover:to-blue-500 px-3.5 py-2 text-xs font-bold shadow-sm transition"
             >
               <FileText className="h-3.5 w-3.5" /> Download PDF Eksekutif
             </a>
@@ -246,13 +246,13 @@ export const PublicOkupansiPage: React.FC = () => {
             <div className="h-60">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.rekapPerKota}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E6DDD2" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#DCE5F0" />
                   <XAxis dataKey="kota" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="totalManifest" name="Manifest" fill="#4E3120" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="totalCctv" name="CCTV" fill="#D4A44C" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="totalManifest" name="Manifest" fill="#1E3A5F" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="totalCctv" name="CCTV" fill="#0EA5E9" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -328,9 +328,9 @@ export const PublicOkupansiPage: React.FC = () => {
 
       {/* Dedicated Formal Executive Print Report */}
       <div className="print-only space-y-3 text-stone-900">
-        <div className="overflow-hidden rounded-t-md border-b-[3px] border-[#D4A44C] bg-[#2B1A11] px-4 py-3 text-white flex items-center justify-between">
+        <div className="overflow-hidden rounded-t-md border-b-[3px] border-[#0EA5E9] bg-[#0D1E36] px-4 py-3 text-white flex items-center justify-between">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#E6C174]">
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#7DD3FC]">
               PT. Tunas Antarnusa Muda (PO TAM)
             </div>
             <div className="text-base font-extrabold tracking-wide leading-tight mt-0.5">
@@ -341,7 +341,7 @@ export const PublicOkupansiPage: React.FC = () => {
             </div>
           </div>
           <div className="text-right">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#E6C174]">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#7DD3FC]">
               {data.filter.jenisTrayek}
             </div>
             <div className="text-xs font-extrabold">
@@ -354,18 +354,18 @@ export const PublicOkupansiPage: React.FC = () => {
         </div>
 
         {share.catatanPimpinan && (
-          <div className="rounded border border-[#D4A44C] bg-[#FAF2E0] px-3 py-2 text-[9px] text-[#2B1A11] print-avoid-break">
-            <strong className="uppercase tracking-wider text-[#9A6B3F] mr-1.5">Catatan Tim Monitoring:</strong>
+          <div className="rounded border border-[#0EA5E9] bg-[#EFF6FF] px-3 py-2 text-[9px] text-[#0D1E36] print-avoid-break">
+            <strong className="uppercase tracking-wider text-[#2563EB] mr-1.5">Catatan Tim Monitoring:</strong>
             {share.catatanPimpinan}
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-2.5 rounded-md border border-[#D4A44C] bg-[#FAF2E0] p-2.5 print-avoid-break">
+        <div className="grid grid-cols-3 gap-2.5 rounded-md border border-[#0EA5E9] bg-[#EFF6FF] p-2.5 print-avoid-break">
           <div className="rounded bg-white border border-stone-200 p-2">
-            <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#9A6B3F]">
+            <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#2563EB]">
               Kepatuhan Operasional
             </div>
-            <div className="text-lg font-extrabold text-[#2B1A11] tabular-nums leading-tight mt-0.5">
+            <div className="text-lg font-extrabold text-[#0D1E36] tabular-nums leading-tight mt-0.5">
               {rk.tingkatKepatuhanPersen}%
             </div>
             <div className="text-[8.5px] text-stone-600 mt-0.5">
@@ -373,10 +373,10 @@ export const PublicOkupansiPage: React.FC = () => {
             </div>
           </div>
           <div className="rounded bg-white border border-stone-200 p-2">
-            <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#9A6B3F]">
+            <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#2563EB]">
               Keterisian Kursi (Load Factor)
             </div>
-            <div className="text-lg font-extrabold text-[#2B1A11] tabular-nums leading-tight mt-0.5">
+            <div className="text-lg font-extrabold text-[#0D1E36] tabular-nums leading-tight mt-0.5">
               {rk.okupansiPersen}%
             </div>
             <div className="text-[8.5px] text-stone-600 mt-0.5">
@@ -384,7 +384,7 @@ export const PublicOkupansiPage: React.FC = () => {
             </div>
           </div>
           <div className="rounded bg-white border border-stone-200 p-2">
-            <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#9A6B3F]">
+            <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#2563EB]">
               Selisih CCTV vs Manifest
             </div>
             <div
@@ -404,9 +404,9 @@ export const PublicOkupansiPage: React.FC = () => {
 
         <div className="grid grid-cols-4 gap-2 print-avoid-break">
           {[
-            { label: 'Total Trip Aktif', val: `${rk.totalTrip} trip`, border: 'border-t-[#2B1A11]' },
-            { label: 'Penumpang CCTV', val: `${rk.totalCctv} pnp`, border: 'border-t-[#D4A44C]' },
-            { label: 'Penumpang Manifest', val: `${rk.totalManifest} pnp`, border: 'border-t-[#9A6B3F]' },
+            { label: 'Total Trip Aktif', val: `${rk.totalTrip} trip`, border: 'border-t-[#0D1E36]' },
+            { label: 'Penumpang CCTV', val: `${rk.totalCctv} pnp`, border: 'border-t-[#0EA5E9]' },
+            { label: 'Penumpang Manifest', val: `${rk.totalManifest} pnp`, border: 'border-t-[#2563EB]' },
             { label: 'Trip Anomali', val: `${rk.totalTripAnomali} trip`, border: 'border-t-red-600' },
           ].map((k) => (
             <div
@@ -414,23 +414,23 @@ export const PublicOkupansiPage: React.FC = () => {
               className={`rounded border border-stone-300 border-t-[3px] ${k.border} bg-white px-3 py-1.5`}
             >
               <div className="text-[8px] font-bold uppercase tracking-wide text-stone-500">{k.label}</div>
-              <div className="text-sm font-extrabold text-[#2B1A11] tabular-nums mt-0.5">{k.val}</div>
+              <div className="text-sm font-extrabold text-[#0D1E36] tabular-nums mt-0.5">{k.val}</div>
             </div>
           ))}
         </div>
 
         <div className="grid grid-cols-12 gap-3 print-avoid-break">
           <div className="col-span-7">
-            <div className="text-[9.5px] font-extrabold uppercase tracking-wide text-[#2B1A11] border-l-[3px] border-[#D4A44C] pl-2 mb-1">
+            <div className="text-[9.5px] font-extrabold uppercase tracking-wide text-[#0D1E36] border-l-[3px] border-[#0EA5E9] pl-2 mb-1">
               Rekap Penumpang per Kota / Titik
             </div>
             <table className="w-full border-collapse border border-stone-300">
               <thead>
-                <tr className="bg-[#2B1A11] text-white">
-                  <th className="border border-[#4E3120] text-left">Kota / Titik</th>
-                  <th className="border border-[#4E3120] text-right">Manifest</th>
-                  <th className="border border-[#4E3120] text-right">CCTV</th>
-                  <th className="border border-[#4E3120] text-right">Selisih</th>
+                <tr className="bg-[#0D1E36] text-white">
+                  <th className="border border-[#1E3A5F] text-left">Kota / Titik</th>
+                  <th className="border border-[#1E3A5F] text-right">Manifest</th>
+                  <th className="border border-[#1E3A5F] text-right">CCTV</th>
+                  <th className="border border-[#1E3A5F] text-right">Selisih</th>
                 </tr>
               </thead>
               <tbody>
@@ -461,14 +461,14 @@ export const PublicOkupansiPage: React.FC = () => {
           </div>
 
           <div className="col-span-5">
-            <div className="text-[9.5px] font-extrabold uppercase tracking-wide text-[#2B1A11] border-l-[3px] border-[#D4A44C] pl-2 mb-1">
+            <div className="text-[9.5px] font-extrabold uppercase tracking-wide text-[#0D1E36] border-l-[3px] border-[#0EA5E9] pl-2 mb-1">
               Ringkasan Anomali Operasional
             </div>
             <table className="w-full border-collapse border border-stone-300">
               <thead>
-                <tr className="bg-[#2B1A11] text-white">
-                  <th className="border border-[#4E3120] text-left">Kategori Anomali</th>
-                  <th className="border border-[#4E3120] text-right w-16">Jumlah</th>
+                <tr className="bg-[#0D1E36] text-white">
+                  <th className="border border-[#1E3A5F] text-left">Kategori Anomali</th>
+                  <th className="border border-[#1E3A5F] text-right w-16">Jumlah</th>
                 </tr>
               </thead>
               <tbody>
@@ -498,37 +498,37 @@ export const PublicOkupansiPage: React.FC = () => {
         </div>
 
         <div>
-          <div className="text-[9.5px] font-extrabold uppercase tracking-wide text-[#2B1A11] border-l-[3px] border-[#D4A44C] pl-2 mb-1">
+          <div className="text-[9.5px] font-extrabold uppercase tracking-wide text-[#0D1E36] border-l-[3px] border-[#0EA5E9] pl-2 mb-1">
             Rekap Performa &amp; Okupansi per Armada ({data.rekapPerPlat.length} Unit)
           </div>
           <table className="w-full border-collapse border border-stone-300">
             <thead>
-              <tr className="bg-[#2B1A11] text-white">
-                <th className="border border-[#4E3120] text-center w-7">No</th>
-                <th className="border border-[#4E3120] text-left">Plat Nomor</th>
-                <th className="border border-[#4E3120] text-left">Nama Armada</th>
+              <tr className="bg-[#0D1E36] text-white">
+                <th className="border border-[#1E3A5F] text-center w-7">No</th>
+                <th className="border border-[#1E3A5F] text-left">Plat Nomor</th>
+                <th className="border border-[#1E3A5F] text-left">Nama Armada</th>
                 {data.filter.jenisTrayek === 'AKAP' && (
-                  <th className="border border-[#4E3120] text-center">Seri</th>
+                  <th className="border border-[#1E3A5F] text-center">Seri</th>
                 )}
-                <th className="border border-[#4E3120] text-left">Rute</th>
-                <th className="border border-[#4E3120] text-right">Trip</th>
-                <th className="border border-[#4E3120] text-right">Manifest</th>
-                <th className="border border-[#4E3120] text-right">CCTV</th>
-                <th className="border border-[#4E3120] text-right">Selisih</th>
-                <th className="border border-[#4E3120] text-right">Rata2/Trip</th>
-                <th className="border border-[#4E3120] text-right">% Kursi</th>
+                <th className="border border-[#1E3A5F] text-left">Rute</th>
+                <th className="border border-[#1E3A5F] text-right">Trip</th>
+                <th className="border border-[#1E3A5F] text-right">Manifest</th>
+                <th className="border border-[#1E3A5F] text-right">CCTV</th>
+                <th className="border border-[#1E3A5F] text-right">Selisih</th>
+                <th className="border border-[#1E3A5F] text-right">Rata2/Trip</th>
+                <th className="border border-[#1E3A5F] text-right">% Kursi</th>
               </tr>
             </thead>
             <tbody>
               {data.rekapPerPlat.map((p, idx) => (
                 <tr key={p.platNomor} className={idx % 2 === 1 ? 'bg-stone-50' : 'bg-white'}>
                   <td className="border border-stone-300 text-center text-stone-500">{idx + 1}</td>
-                  <td className="border border-stone-300 font-bold text-[#2B1A11] whitespace-nowrap">{p.platNomor}</td>
+                  <td className="border border-stone-300 font-bold text-[#0D1E36] whitespace-nowrap">{p.platNomor}</td>
                   <td className="border border-stone-300">{p.namaArmada}</td>
                   {data.filter.jenisTrayek === 'AKAP' && (
                     <td className="border border-stone-300 text-center font-bold">{p.seriKode || '-'}</td>
                   )}
-                  <td className="border border-stone-300 font-medium text-[#9A6B3F]">{p.rute}</td>
+                  <td className="border border-stone-300 font-medium text-[#2563EB]">{p.rute}</td>
                   <td className="border border-stone-300 text-right font-mono">{p.jumlahTrip}</td>
                   <td className="border border-stone-300 text-right font-mono">{p.totalManifest}</td>
                   <td className="border border-stone-300 text-right font-mono font-bold">{p.totalCctv}</td>
@@ -544,7 +544,7 @@ export const PublicOkupansiPage: React.FC = () => {
                     {formatSigned(p.selisih)}
                   </td>
                   <td className="border border-stone-300 text-right font-mono">{p.rataRataPnp}</td>
-                  <td className="border border-stone-300 text-right font-mono font-bold text-[#2B1A11]">
+                  <td className="border border-stone-300 text-right font-mono font-bold text-[#0D1E36]">
                     {p.okupansiPersen}%
                   </td>
                 </tr>
@@ -552,21 +552,21 @@ export const PublicOkupansiPage: React.FC = () => {
             </tbody>
             {data.rekapPerPlat.length > 0 && (
               <tfoot>
-                <tr className="bg-[#2B1A11] text-[#E6C174] font-extrabold">
+                <tr className="bg-[#0D1E36] text-[#7DD3FC] font-extrabold">
                   <td
                     colSpan={data.filter.jenisTrayek === 'AKAP' ? 5 : 4}
-                    className="border border-[#4E3120] text-right uppercase"
+                    className="border border-[#1E3A5F] text-right uppercase"
                   >
                     TOTAL KESELURUHAN
                   </td>
-                  <td className="border border-[#4E3120] text-right font-mono">{rk.totalTrip}</td>
-                  <td className="border border-[#4E3120] text-right font-mono">{rk.totalManifest}</td>
-                  <td className="border border-[#4E3120] text-right font-mono">{rk.totalCctv}</td>
-                  <td className="border border-[#4E3120] text-right font-mono">
+                  <td className="border border-[#1E3A5F] text-right font-mono">{rk.totalTrip}</td>
+                  <td className="border border-[#1E3A5F] text-right font-mono">{rk.totalManifest}</td>
+                  <td className="border border-[#1E3A5F] text-right font-mono">{rk.totalCctv}</td>
+                  <td className="border border-[#1E3A5F] text-right font-mono">
                     {formatSigned(rk.totalSelisihManifestCctv)}
                   </td>
-                  <td className="border border-[#4E3120] text-right font-mono">{rk.rataRataPenumpangPerTrip}</td>
-                  <td className="border border-[#4E3120] text-right font-mono">{rk.okupansiPersen}%</td>
+                  <td className="border border-[#1E3A5F] text-right font-mono">{rk.rataRataPenumpangPerTrip}</td>
+                  <td className="border border-[#1E3A5F] text-right font-mono">{rk.okupansiPersen}%</td>
                 </tr>
               </tfoot>
             )}
@@ -574,7 +574,7 @@ export const PublicOkupansiPage: React.FC = () => {
         </div>
 
         <div className="rounded border border-stone-300 bg-[#F7F5F0] px-3 py-2 text-[8.5px] text-stone-700 print-avoid-break">
-          <strong className="uppercase text-[#2B1A11] mr-2">Cara Kerja Laporan:</strong>
+          <strong className="uppercase text-[#0D1E36] mr-2">Cara Kerja Laporan:</strong>
           <span>
             (1) Data ditarik otomatis dari Report Penumpang {data.filter.jenisTrayek} harian tanpa input ulang.{' '}
             (2) Selisih = CCTV − Manifest (0 = sesuai; + = indikasi penumpang di luar loket; − = cek administrasi).{' '}

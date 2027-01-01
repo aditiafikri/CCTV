@@ -128,7 +128,7 @@ function getIndoDateLabel(): string {
 }
 
 const BADGE_STYLE: Record<'gold' | 'amber' | 'red', string> = {
-  gold: 'bg-tam-gold text-tam-brown-950',
+  gold: 'bg-tam-gold text-white',
   amber: 'bg-amber-400 text-amber-950',
   red: 'bg-red-500 text-white',
 };
@@ -297,55 +297,59 @@ export const DashboardLayout: React.FC = () => {
   // Build pure uninterrupted running-text content
   const tickerSegments = useMemo(() => {
     const items: React.ReactNode[] = [
-      <span key="sys" className="inline-flex items-center gap-2 font-extrabold tracking-wide text-tam-gold-light">
-        <ShieldCheck className="h-4 w-4 text-tam-gold shrink-0" />
+      <span key="sys" className="inline-flex items-center gap-2 font-extrabold tracking-wide text-tam-brown-900">
+        <ShieldCheck className="h-4 w-4 text-tam-bronze shrink-0" />
         SISTEM MONITORING CCTV ARMADA PO TAM — PT. TUNAS ANTARNUSA MUDA (AKDP &amp; AKAP)
       </span>,
-      <span key="user" className="inline-flex items-center gap-1.5 text-stone-100">
-        <UserCircle2 className="h-4 w-4 text-tam-gold shrink-0" />
+      <span key="user" className="inline-flex items-center gap-1.5 text-slate-700">
+        <UserCircle2 className="h-4 w-4 text-tam-gold-dark shrink-0" />
         Selamat Datang,{' '}
-        <strong className="text-tam-gold-light">{user?.fullName || '-'}</strong>
-        <span className="rounded bg-tam-gold/20 border border-tam-gold/30 px-1.5 py-0.5 text-[10px] font-bold text-tam-gold-light leading-none">
+        <strong className="text-tam-brown-900">{user?.fullName || '-'}</strong>
+        <span className="rounded-md bg-tam-gold-soft border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-tam-bronze-dark leading-none">
           {user?.roleName || '-'}
         </span>
       </span>,
-      <span key="date" className="text-stone-200 font-medium">
+      <span key="db" className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700 leading-none">
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+        Sistem Aktif &amp; Real-Time
+      </span>,
+      <span key="date" className="text-slate-600 font-medium">
         {todayLabel}
       </span>,
     ];
 
     if (unreadCount > 0) {
       items.push(
-        <span key="notif" className="inline-flex items-center gap-1.5 text-amber-200 font-semibold">
-          <Bell className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+        <span key="notif" className="inline-flex items-center gap-1.5 text-amber-700 font-semibold">
+          <Bell className="h-3.5 w-3.5 text-amber-500 shrink-0" />
           {unreadCount} Notifikasi aktif menunggu perhatian
         </span>
       );
     }
     if (sidebarCounts.cctvBermasalah > 0) {
       items.push(
-        <span key="maint" className="inline-flex items-center gap-1.5 text-amber-300 font-semibold">
-          <Wrench className="h-3.5 w-3.5 shrink-0" />
+        <span key="maint" className="inline-flex items-center gap-1.5 text-amber-700 font-semibold">
+          <Wrench className="h-3.5 w-3.5 text-amber-600 shrink-0" />
           {sidebarCounts.cctvBermasalah} Unit CCTV dalam antrean maintenance
         </span>
       );
     }
     if (sidebarCounts.pelanggaranAktif > 0) {
       items.push(
-        <span key="plg" className="inline-flex items-center gap-1.5 text-red-300 font-semibold">
-          <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+        <span key="plg" className="inline-flex items-center gap-1.5 text-rose-700 font-semibold">
+          <ShieldAlert className="h-3.5 w-3.5 text-rose-600 shrink-0" />
           {sidebarCounts.pelanggaranAktif} Kasus pelanggaran masih dalam penanganan
         </span>
       );
     }
 
     items.push(
-      <span key="tip" className="text-stone-300">
-        Pastikan validasi Loket, Manifest &amp; CCTV harian tersimpan (
-        <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-mono text-tam-gold-light">
+      <span key="tip" className="text-slate-500">
+        Perubahan sheet Report Penumpang tersimpan otomatis (
+        <kbd className="rounded bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-[10px] font-mono font-bold text-tam-brown-900">
           Ctrl+S
-        </kbd>
-        )
+        </kbd>{' '}
+        untuk simpan instan)
       </span>
     );
     return items;
@@ -356,7 +360,7 @@ export const DashboardLayout: React.FC = () => {
       {tickerSegments.map((seg, idx) => (
         <React.Fragment key={`${prefix}-${idx}`}>
           {seg}
-          <span className="text-tam-gold/50 font-bold" aria-hidden="true">•</span>
+          <span className="text-sky-400/70 font-bold" aria-hidden="true">•</span>
         </React.Fragment>
       ))}
     </div>
@@ -436,7 +440,7 @@ export const DashboardLayout: React.FC = () => {
               'relative flex shrink-0 items-center justify-center rounded-xl border transition-all active:scale-[0.96]',
               isCollapsed ? 'h-9 w-full' : 'h-[34px] w-[34px]',
               notifOpen
-                ? 'border-tam-gold bg-tam-gold text-tam-brown-950'
+                ? 'border-tam-gold bg-tam-gold text-white'
                 : 'border-white/10 bg-white/[0.04] text-stone-200 hover:border-tam-gold/40 hover:bg-white/[0.1] hover:text-tam-gold-light'
             )}
           >
@@ -498,8 +502,8 @@ export const DashboardLayout: React.FC = () => {
                           className={cn(
                             'absolute -left-2.5 top-1/2 -translate-y-1/2 w-1 rounded-r-full transition-all duration-200',
                             isActive
-                              ? 'h-6 bg-tam-gold shadow-[0_0_8px_rgba(212,164,76,0.8)]'
-                              : 'h-0 bg-tam-gold/60 group-hover:h-3'
+                              ? 'h-6 bg-sky-400 shadow-[0_0_8px_rgba(14,165,233,0.85)]'
+                              : 'h-0 bg-sky-400/60 group-hover:h-3'
                           )}
                         />
 
@@ -507,8 +511,8 @@ export const DashboardLayout: React.FC = () => {
                           className={cn(
                             'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-all duration-150 group-hover:scale-105',
                             isActive
-                              ? 'bg-tam-gold text-tam-brown-950 shadow-sm'
-                              : 'bg-white/[0.05] text-stone-300 group-hover:bg-white/[0.12] group-hover:text-tam-gold-light'
+                              ? 'bg-sky-500 text-white shadow-sm'
+                              : 'bg-white/[0.06] text-slate-300 group-hover:bg-white/[0.12] group-hover:text-sky-200'
                           )}
                         >
                           <Icon className="h-4 w-4" />
@@ -570,7 +574,7 @@ export const DashboardLayout: React.FC = () => {
             }}
             onMouseLeave={() => isCollapsed && setHoveredNav(null)}
           >
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-tam-gold to-tam-bronze text-tam-brown-950 text-xs font-extrabold shadow-sm">
+            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-blue-600 text-white text-xs font-extrabold shadow-sm">
               {userInitials}
               <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-tam-brown-950" />
             </div>
@@ -594,7 +598,7 @@ export const DashboardLayout: React.FC = () => {
               setHoveredNav({ label: 'Keluar dari Sistem', top: r.top + r.height / 2, left: r.right + 12 });
             }}
             onMouseLeave={() => isCollapsed && setHoveredNav(null)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-tam-gold/25 bg-tam-brown-800/90 py-2 text-xs font-semibold text-tam-gold-light hover:bg-tam-gold hover:text-tam-brown-950 hover:border-tam-gold transition-all active:scale-[0.98]"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-400/25 bg-white/[0.06] py-2 text-xs font-semibold text-sky-100 hover:bg-sky-500 hover:text-white hover:border-sky-500 transition-all active:scale-[0.98]"
           >
             <LogOut className="h-3.5 w-3.5 shrink-0" />
             {!isCollapsed && <span>Keluar</span>}
@@ -621,7 +625,7 @@ export const DashboardLayout: React.FC = () => {
           onClick={toggleCollapsed}
           title={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
           aria-label={collapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
-          className="no-print absolute -right-3 top-2.5 z-40 flex h-6 w-6 items-center justify-center rounded-full border border-tam-gold/50 bg-tam-brown-900 text-tam-gold-light shadow-md hover:bg-tam-gold hover:text-tam-brown-950 hover:scale-110 transition-all"
+          className="no-print absolute -right-3 top-2.5 z-40 flex h-6 w-6 items-center justify-center rounded-full border border-sky-400/50 bg-tam-brown-900 text-sky-200 shadow-md hover:bg-sky-500 hover:text-white hover:scale-110 transition-all"
         >
           {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
         </button>
@@ -644,12 +648,12 @@ export const DashboardLayout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-        {/* PURE FULL-WIDTH RUNNING TEXT TOP BAR */}
-        <header className="no-print flex h-11 shrink-0 items-center bg-gradient-to-r from-tam-brown-950 via-tam-brown-900 to-tam-brown-950 border-b border-tam-gold/35 text-tam-gold-light shadow-sm z-20">
+        {/* PURE FULL-WIDTH RUNNING TEXT TOP BAR (Frosted White) */}
+        <header className="no-print flex h-11 shrink-0 items-center bg-white/95 backdrop-blur-md border-b border-tam-sand text-tam-brown-900 shadow-[0_1px_2px_rgba(13,30,54,0.04)] z-20">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="lg:hidden shrink-0 h-full px-3 flex items-center justify-center text-tam-gold-light hover:bg-white/10 border-r border-white/10 transition"
+            className="lg:hidden shrink-0 h-full px-3 flex items-center justify-center text-tam-brown-900 hover:bg-tam-canvas border-r border-tam-sand transition"
             aria-label="Menu"
           >
             <Menu className="h-5 w-5" />
@@ -666,7 +670,7 @@ export const DashboardLayout: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 bg-tam-canvas tam-dot-bg">
           <div key={location.pathname} className="tam-page-enter mx-auto max-w-[1480px]">
             <Outlet />
           </div>
@@ -747,7 +751,7 @@ export const DashboardLayout: React.FC = () => {
           >
             <span>{hoveredNav.label}</span>
             {hoveredNav.badge !== undefined && (
-              <span className="rounded-full bg-tam-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-tam-brown-950">
+              <span className="rounded-full bg-tam-gold px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
                 {hoveredNav.badge}
               </span>
             )}

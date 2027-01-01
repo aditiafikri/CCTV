@@ -316,7 +316,7 @@ export function buildAkapSeriSections(katalogKelas: KatalogKelas[]): AkapSeriSec
     const hasCities = Boolean(kotaA && kotaB);
     const cp = cleanCheckpoints(cfg?.checkpoints);
     const cpRev = [...cp].reverse();
-    const color = k.warnaBadge || '#9A6B3F';
+    const color = k.warnaBadge || '#2563EB';
 
     built.push({
       id: `SERI_CUSTOM_${normCode.replace(/[^A-Z0-9]+/g, '_')}`,
@@ -366,7 +366,7 @@ export function buildAkapSeriSections(katalogKelas: KatalogKelas[]): AkapSeriSec
       const kotaB = (cfg?.kotaB || '').trim().toUpperCase();
       const hasCities = Boolean(kotaA && kotaB);
       const cp = cleanCheckpoints(cfg?.checkpoints);
-      const color = k.warnaBadge || '#9A6B3F';
+      const color = k.warnaBadge || '#2563EB';
       built.push({
         id: `SERI_CUSTOM_${normCode.replace(/[^A-Z0-9]+/g, '_')}`,
         title: hasCities

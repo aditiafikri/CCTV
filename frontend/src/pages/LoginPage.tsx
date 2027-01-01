@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, User, ShieldCheck, Bus } from 'lucide-react';
+import { Eye, EyeOff, Lock, User } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { getApiError } from '@/services/api';
-import { Button } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
 
 export const LoginPage: React.FC = () => {
@@ -21,7 +20,7 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError('');
     if (!username.trim() || !password) {
-      setError('Username/email dan password wajib diisi.');
+      setError('Username/email dan kata sandi wajib diisi.');
       return;
     }
     setLoading(true);
@@ -30,160 +29,129 @@ export const LoginPage: React.FC = () => {
       toast.success('Selamat datang di Sistem Monitoring CCTV Armada PO TAM.');
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(getApiError(err, 'Login gagal. Periksa kembali kredensial Anda.'));
+      setError(getApiError(err, 'Username atau kata sandi salah.'));
     } finally {
       setLoading(false);
     }
   };
 
-  const quickFill = (u: string) => {
-    setUsername(u);
-    setPassword('Tam@2026!');
-    setError('');
-  };
-
   return (
-    <div className="min-h-screen flex bg-tam-canvas">
-      {/* Left Branded Panel */}
-      <div className="hidden lg:flex lg:w-1/2 relative flex-col justify-between p-12 bg-gradient-to-br from-tam-brown-950 via-tam-brown-900 to-tam-brown-700 text-white overflow-hidden">
-        <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-tam-gold/10 blur-3xl" />
-        <div className="absolute -left-24 bottom-12 h-80 w-80 rounded-full bg-tam-bronze/20 blur-3xl" />
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-tam-canvas tam-dot-bg relative overflow-hidden">
+      {/* Subtle decorative radial glows */}
+      <div className="pointer-events-none absolute -top-32 -left-24 h-80 w-80 rounded-full bg-sky-400/15 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl" />
 
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-tam-gold to-tam-bronze text-tam-brown-950 font-extrabold text-sm shadow-lg border border-tam-gold-light/50">
-            TAM
-          </div>
-          <div>
-            <div className="text-lg font-extrabold tracking-tight">PT. TUNAS ANTARNUSA MUDA</div>
-            <div className="text-xs text-tam-gold-light/85">Sistem Monitoring CCTV Armada AKDP & AKAP</div>
-          </div>
-        </div>
+      {/* Faint background watermark logo */}
+      <img
+        src="/tam-logo.png"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none select-none fixed -bottom-16 -right-12 h-72 w-72 object-contain opacity-[0.04]"
+      />
 
-        <div className="relative z-10 space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-tam-gold/30 bg-white/5 px-3.5 py-1.5 text-xs text-tam-gold-light">
-            <ShieldCheck className="h-4 w-4" />
-            <span>Pengawasan Operasional Terintegrasi</span>
-          </div>
-          <h1 className="text-3xl xl:text-4xl font-extrabold leading-tight tracking-tight">
-            Monitoring Penumpang, <br />
-            <span className="text-tam-gold">CCTV & Kepatuhan</span> <br />
-            Armada PO TAM
-          </h1>
-          <p className="text-sm text-stone-300 max-w-md leading-relaxed">
-            Pastikan akurasi data loket, manifest, dan hasil pemantauan CCTV secara real-time. Kelola
-            maintenance perangkat, rekap pelanggaran, bukti rekaman dengan tautan publik aman, dan
-            laporan okupansi bulanan dalam satu platform.
-          </p>
-          <div className="grid grid-cols-3 gap-3 pt-2 max-w-md">
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-              <Bus className="h-5 w-5 text-tam-gold mb-1.5" />
-              <div className="text-xs font-bold">AKDP & AKAP</div>
-              <div className="text-[10px] text-stone-400">Terpisah rapi</div>
-            </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-              <ShieldCheck className="h-5 w-5 text-tam-gold mb-1.5" />
-              <div className="text-xs font-bold">Audit Trail</div>
-              <div className="text-[10px] text-stone-400">Log lengkap</div>
-            </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-              <Lock className="h-5 w-5 text-tam-gold mb-1.5" />
-              <div className="text-xs font-bold">Public Share</div>
-              <div className="text-[10px] text-stone-400">Token aman</div>
-            </div>
-          </div>
-        </div>
+      <div className="relative z-10 w-full max-w-[400px] space-y-4">
+        <div className="rounded-3xl bg-white shadow-elevated border border-tam-sand/80 overflow-hidden tam-modal-enter">
+          {/* Branded Command Navy + Sapphire Header */}
+          <div className="relative bg-gradient-to-br from-[#0B192C] via-[#153564] to-[#1D4ED8] px-6 py-7 text-center text-white overflow-hidden">
+            <img
+              src="/tam-logo.png"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute -top-6 -right-8 h-36 w-36 object-contain opacity-[0.12] brightness-0 invert"
+            />
+            <div className="pointer-events-none absolute -bottom-10 -left-10 h-32 w-32 rounded-full bg-sky-400/20 blur-2xl" />
 
-        <div className="relative z-10 text-xs text-stone-400">
-          © {new Date().getFullYear()} PT. Tunas Antarnusa Muda (PO TAM). Hak cipta dilindungi.
-        </div>
-      </div>
+            <div className="relative space-y-3">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-2 shadow-lg ring-4 ring-white/15 overflow-hidden">
+                <img src="/tam-logo.png" alt="Logo PO TAM" className="h-full w-full object-contain" />
+              </div>
 
-      {/* Right Login Form */}
-      <div className="flex flex-1 items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md space-y-6">
-          <div className="lg:hidden text-center space-y-2">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-tam-brown-900 text-tam-gold font-extrabold text-sm shadow">
-              TAM
+              <div className="space-y-1">
+                <h1 className="text-base sm:text-lg font-extrabold tracking-tight leading-snug">
+                  PT Tunas Antarnusa Muda (TAM)
+                </h1>
+                <p className="text-xs text-sky-100/90 font-medium">
+                  Sistem Monitoring CCTV Armada
+                </p>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[10px] font-semibold text-sky-100 backdrop-blur-sm">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                </span>
+                <span>Monitoring Operasional AKDP &amp; AKAP</span>
+              </div>
             </div>
-            <h2 className="text-lg font-extrabold text-tam-brown-900">PO TAM CCTV Monitoring</h2>
           </div>
 
-          <div className="tam-card p-6 sm:p-8 space-y-5">
-            <div>
-              <h2 className="text-xl font-extrabold text-tam-brown-900">Masuk ke Panel Internal</h2>
-              <p className="text-xs text-tam-muted mt-1">
-                Masukkan akun operasional Anda untuk mengakses dashboard monitoring CCTV.
-              </p>
-            </div>
-
+          {/* Login Form Body */}
+          <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-4">
             {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 font-medium">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 font-medium">
                 {error}
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="tam-label">Username atau Email</label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-tam-muted" />
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Contoh: superadmin"
-                    className="tam-input pl-9"
-                    autoComplete="username"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="tam-label">Password</label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-tam-muted" />
-                  <input
-                    type={showPass ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan password"
-                    className="tam-input pl-9 pr-10"
-                    autoComplete="current-password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((s) => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-tam-muted hover:text-tam-brown-800"
-                  >
-                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
-                Masuk ke Sistem
-              </Button>
-            </form>
-
-            <div className="pt-4 border-t border-tam-sand">
-              <div className="text-[11px] font-semibold text-tam-muted mb-2">
-                Akun Simulasi (setelah seed database):
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {['superadmin', 'admin', 'operator', 'supervisor'].map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    onClick={() => quickFill(u)}
-                    className="rounded-lg border border-tam-sand bg-tam-canvas px-2.5 py-1.5 text-[11px] font-semibold text-tam-brown-800 hover:border-tam-gold hover:bg-tam-gold-soft/50 transition text-left"
-                  >
-                    {u} <span className="text-tam-muted font-normal">/ Tam@2026!</span>
-                  </button>
-                ))}
+            <div>
+              <label className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Username
+              </label>
+              <div className="relative">
+                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Masukkan username atau email"
+                  className="tam-input pl-10 py-2.5"
+                  autoComplete="username"
+                  autoFocus
+                />
               </div>
             </div>
-          </div>
+
+            <div>
+              <label className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Kata Sandi
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type={showPass ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan kata sandi"
+                  className="tam-input pl-10 pr-10 py-2.5"
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((s) => !s)}
+                  aria-label={showPass ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-tam-brown-900 hover:bg-slate-100 transition"
+                >
+                  {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0D1E36] via-[#153564] to-[#1D4ED8] hover:from-[#0B192C] hover:to-[#1E40AF] py-2.5 px-4 text-sm font-bold text-white shadow-md hover:shadow-lg transition-all active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+            >
+              {loading && (
+                <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+              )}
+              <span>{loading ? 'Memproses...' : 'Masuk'}</span>
+            </button>
+          </form>
         </div>
+
+        <p className="text-center text-[11px] font-medium text-slate-500">
+          © {new Date().getFullYear()} PT Tunas Antarnusa Muda (TAM) • Akurat, Real-Time, Profesional
+        </p>
       </div>
     </div>
   );
