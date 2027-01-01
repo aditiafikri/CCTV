@@ -1,4 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useCallback,
+  useImperativeHandle,
+} from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
@@ -19,16 +26,33 @@ import {
   BusFront,
   ArrowRight,
   BookOpen,
+  Upload,
+  FileText,
 } from 'lucide-react';
 import { api, getApiError } from '@/services/api';
-import { Armada, KatalogKelas, ReportPenumpang, StatusReportPenumpang } from '@/types';
+import {
+  Armada,
+  KatalogKelas,
+  ReportPenumpang,
+  ReportPenumpangAttachment,
+  StatusReportPenumpang,
+} from '@/types';
 import { Button, Card, Modal } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { toInputDate } from '@/utils/format';
+import { ReportDocModal } from './ReportDocModal';
+import {
+  postDailySheetKeepalive,
+  ReportGridHandle,
+  toPayloadNonNegInt,
+  toPayloadSignedInt,
+} from './autoSaveUtils';
 import {
   AKAP_CHECKPOINT_LEGEND,
   AKAP_SERI_SECTIONS,
+  AkapSeriSectionConfig,
+  buildAkapSeriSections,
   findDirectionConfig,
   findSectionForRoute,
   getCheckpointMeta,
@@ -58,6 +82,7 @@ interface AkapGridRow {
   warnaStatus: WarnaStatus;
   manualColor: boolean;
   catatan: string;
+  buktiCekFiles: ReportPenumpangAttachment[];
   pelanggaran?: { id: number; nomorLaporan: string; status: string } | null;
 }
 
@@ -216,10 +241,15 @@ function normalizeSixVals(raw?: (string | number | null | undefined)[]): string[
   return arr;
 }
 
-function toAkapGridRow(r: ReportPenumpang, idx: number): AkapGridRow {
+function toAkapGridRow(
+  r: ReportPenumpang,
+  idx: number,
+  sections: AkapSeriSectionConfig[] = AKAP_SERI_SECTIONS
+): AkapGridRow {
   const arahRute = r.arahRute || r.trayek?.kodeTrayek?.replace('-', ' - ') || 'BANDUNG - PKU';
-  const section = findSectionForRoute(arahRute);
-  const dirConfig = findDirectionConfig(arahRute);
+  const seriHint = r.katalogKelas?.kodeSeri || null;
+  const section = findSectionForRoute(arahRute, sections, seriHint);
+  const dirConfig = findDirectionConfig(arahRute, sections, seriHint);
   const sortedTitiks = (r.titiks || []).slice().sort((a, b) => a.urutan - b.urutan);
 
   let checkpointVals = Array(6).fill('');
@@ -272,6 +302,7 @@ function toAkapGridRow(r: ReportPenumpang, idx: number): AkapGridRow {
     warnaStatus: (r.warnaStatus as WarnaStatus) || 'PUTIH',
     manualColor: true,
     catatan: r.catatan || '',
+    buktiCekFiles: (r.details || []).filter((d) => d.tipe === 'BUKTI_CEK'),
     pelanggaran: r.pelanggaran ?? null,
   };
 }
@@ -295,11 +326,15 @@ interface DraftAkapPayload {
   catatan?: string | null;
 }
 
-function hydrateDraftRow(d: DraftAkapPayload, fallbackOrder: number): AkapGridRow {
-  const arah = d.arahRute || 'BANDUNG - PKU';
+function hydrateDraftRow(
+  d: DraftAkapPayload,
+  fallbackOrder: number,
+  sections: AkapSeriSectionConfig[] = AKAP_SERI_SECTIONS
+): AkapGridRow {
+  const arah = d.arahRute || sections[0]?.directions[0]?.arahRute || 'BANDUNG - PKU';
   const section =
-    AKAP_SERI_SECTIONS.find((s) => s.id === d.seriGroupId) || findSectionForRoute(arah);
-  const dirConfig = findDirectionConfig(arah);
+    sections.find((s) => s.id === d.seriGroupId) || findSectionForRoute(arah, sections, d.seriKode);
+  const dirConfig = findDirectionConfig(arah, sections, d.seriKode);
   const cpVals = Array.isArray(d.checkpoints)
     ? normalizeSixVals(dirConfig.checkpoints.map((k, i) => {
         const m = d.checkpoints!.find((c) => c.kodeTitik.toUpperCase() === k.toUpperCase()) || d.checkpoints![i];
@@ -330,6 +365,7 @@ function hydrateDraftRow(d: DraftAkapPayload, fallbackOrder: number): AkapGridRo
     warnaStatus: (d.warnaStatus as WarnaStatus) || 'PUTIH',
     manualColor: Boolean(d.manualColor),
     catatan: d.catatan || '',
+    buktiCekFiles: [],
   };
 }
 
@@ -344,15 +380,16 @@ interface Props {
 
 const COL_ORDER = ['manifest', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'tanya', 'akhir'];
 
-export const ReportPenumpangAkapGrid: React.FC<Props> = ({
+export const ReportPenumpangAkapGrid = React.forwardRef<ReportGridHandle, Props>(({
   armadas,
   katalogKelas,
   tanggal: controlledTanggal,
   onTanggalChange,
   onEscalate,
   onSaved,
-}) => {
+}, ref) => {
   const { hasPermission } = useAuth();
+  const canSave = hasPermission('report.create');
   const toast = useToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
@@ -375,7 +412,32 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [editVersion, setEditVersion] = useState(0);
   const [showLegend, setShowLegend] = useState(true);
+
+  const editVersionRef = useRef(0);
+  const lastSavedVersionRef = useRef(0);
+  const inFlightPromiseRef = useRef<Promise<AkapGridRow[] | null> | null>(null);
+  const inFlightVersionRef = useRef(-1);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unmountedRef = useRef(false);
+
+  const rowsRef = useRef<AkapGridRow[]>(rows);
+  rowsRef.current = rows;
+  const deletedIdsRef = useRef<number[]>(deletedIds);
+  deletedIdsRef.current = deletedIds;
+  const tanggalRef = useRef(tanggal);
+  tanggalRef.current = tanggal;
+  const canSaveRef = useRef(canSave);
+  canSaveRef.current = canSave;
+  const loadingRef = useRef(loading);
+  loadingRef.current = loading;
+
+  const markDirty = useCallback(() => {
+    editVersionRef.current += 1;
+    setEditVersion(editVersionRef.current);
+    setDirty(true);
+  }, []);
 
   const [notePopup, setNotePopup] = useState<{ localId: string; top: number; left: number } | null>(null);
   const [hoverNote, setHoverNote] = useState<{ localId: string; top: number; left: number } | null>(null);
@@ -390,6 +452,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
     namaSopir: string;
     jamKeberangkatan: string;
   } | null>(null);
+  const [buktiCekModalLocalId, setBuktiCekModalLocalId] = useState<string | null>(null);
 
   const tableRef = useRef<HTMLTableElement>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
@@ -401,6 +464,30 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
     () => armadas.filter((a) => a.jenisTrayek === 'AKAP').sort((a, b) => a.platNomor.localeCompare(b.platNomor)),
     [armadas]
   );
+
+  const sections = useMemo(() => buildAkapSeriSections(katalogKelas), [katalogKelas]);
+  const sectionsRef = useRef(sections);
+  sectionsRef.current = sections;
+
+  // Re-sinkronkan mapping seksi baris bila katalogKelas selesai dimuat / diubah setelah sheet terbuka
+  useEffect(() => {
+    setRows((prev) => {
+      if (prev.length === 0) return prev;
+      let changed = false;
+      const next = prev.map((r) => {
+        const currentExists = sections.some((s) => s.id === r.seriGroupId);
+        const mapped = findSectionForRoute(r.arahRute, sections, r.seriKode);
+        if (!currentExists || (mapped.id !== r.seriGroupId && mapped.allowedSeriCodes.some((c) => normalizeSeriCode(c) === normalizeSeriCode(r.seriKode)))) {
+          if (mapped.id !== r.seriGroupId) {
+            changed = true;
+            return { ...r, seriGroupId: mapped.id };
+          }
+        }
+        return r;
+      });
+      return changed ? next : prev;
+    });
+  }, [sections]);
 
   const kelasByCode = useMemo(() => {
     const map = new Map<string, KatalogKelas>();
@@ -452,8 +539,11 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
       }>('/report-penumpang/daily-sheet', {
         params: { jenisTrayek: 'AKAP', tanggal: tgl },
       });
-      const dbRows = res.data.rows.map(toAkapGridRow);
-      const draftRows = (res.data.draftRows || []).map((d, i) => hydrateDraftRow(d, dbRows.length + i + 1));
+      const currentSections = sectionsRef.current;
+      const dbRows = res.data.rows.map((r, i) => toAkapGridRow(r, i, currentSections));
+      const draftRows = (res.data.draftRows || []).map((d, i) =>
+        hydrateDraftRow(d, dbRows.length + i + 1, currentSections)
+      );
       const merged = [...dbRows, ...draftRows]
         .sort((a, b) => a.slotUrutan - b.slotUrutan)
         .map((r, i) => ({ ...r, slotUrutan: i + 1 }));
@@ -461,6 +551,9 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
       setDrivers(res.data.drivers || []);
       setDeletedIds([]);
       setDirty(false);
+      editVersionRef.current = 0;
+      lastSavedVersionRef.current = 0;
+      setEditVersion(0);
     } catch (err) {
       toastRef.current.error(getApiError(err, 'Gagal memuat sheet AKAP harian.'));
     } finally {
@@ -472,8 +565,8 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
     loadSheet(tanggal);
   }, [tanggal, loadSheet]);
 
-  const buildCheckpointsPayload = (r: AkapGridRow) => {
-    const dir = findDirectionConfig(r.arahRute);
+  const buildCheckpointsPayload = useCallback((r: AkapGridRow) => {
+    const dir = findDirectionConfig(r.arahRute, sectionsRef.current, r.seriKode);
     return dir.checkpoints.map((kode, i) => {
       const meta = getCheckpointMeta(kode);
       const raw = r.statusReport === 'TIDAK_ADA_CCTV' ? '' : r.checkpointVals[i] ?? '';
@@ -481,13 +574,13 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
         urutan: i + 1,
         kodeTitik: kode,
         namaTitik: meta.keterangan,
-        jumlahCctv: raw.trim() === '' ? null : Number(raw),
+        jumlahCctv: toPayloadNonNegInt(raw),
       };
     });
-  };
+  }, []);
 
-  const saveRowsToServer = useCallback(
-    async (targetRows: AkapGridRow[], options?: { silent?: boolean; skipStateMerge?: boolean }) => {
+  const buildAkapPayload = useCallback(
+    (targetRows: AkapGridRow[], targetDeletedIds: number[]): Record<string, unknown> | null => {
       const payloadRows: Record<string, unknown>[] = [];
       const draftRows: Record<string, unknown>[] = [];
 
@@ -500,14 +593,12 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
           arahRute: r.arahRute,
           namaSopir: r.namaSopir.trim(),
           jamKeberangkatan: r.jamKeberangkatan.trim() || '06.00',
-          manifestVal: r.manifestVal.trim() === '' ? null : Number(r.manifestVal),
+          manifestVal: toPayloadNonNegInt(r.manifestVal),
           checkpoints,
-          selisihTanya: r.selisihTanya.trim() === '' ? null : Number(r.selisihTanya),
+          selisihTanya: toPayloadSignedInt(r.selisihTanya),
           jumlahNumpangTransit:
-            r.statusReport === 'NUMPANG_TRANSIT' && r.jumlahNumpangTransit.trim() !== ''
-              ? Number(r.jumlahNumpangTransit)
-              : null,
-          jumlahAkhir: r.jumlahAkhir.trim() === '' ? null : Number(r.jumlahAkhir),
+            r.statusReport === 'NUMPANG_TRANSIT' ? toPayloadNonNegInt(r.jumlahNumpangTransit) : null,
+          jumlahAkhir: toPayloadNonNegInt(r.jumlahAkhir),
           warnaStatus: r.warnaStatus,
           manualColor: r.manualColor,
           statusReport: r.statusReport,
@@ -535,64 +626,307 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
         }
       });
 
-      if (payloadRows.length === 0 && draftRows.length === 0 && deletedIds.length === 0) {
-        if (!options?.silent) {
-          toastRef.current.warning('Belum ada baris atau template AKAP untuk disimpan.');
-        }
-        return;
+      if (payloadRows.length === 0 && draftRows.length === 0 && targetDeletedIds.length === 0) {
+        return null;
       }
 
-      setSaving(true);
-      try {
-        const res = await api.post<{
-          rows: ReportPenumpang[];
-          draftRows?: DraftAkapPayload[];
-          message: string;
-        }>('/report-penumpang/daily-sheet/save', {
-          jenisTrayek: 'AKAP',
-          tanggalPerjalanan: tanggal,
-          rows: payloadRows,
-          draftRows,
-          deletedIds,
-        });
-
-        if (!options?.skipStateMerge) {
-          const dbRows = res.data.rows.map(toAkapGridRow);
-          const returnedDrafts = (res.data.draftRows || []).map((d, i) =>
-            hydrateDraftRow(d, dbRows.length + i + 1)
-          );
-          setRows(
-            [...dbRows, ...returnedDrafts]
-              .sort((a, b) => a.slotUrutan - b.slotUrutan)
-              .map((r, i) => ({ ...r, slotUrutan: i + 1 }))
-          );
-          setDeletedIds([]);
-          setDirty(false);
-        }
-        if (!options?.silent) {
-          toastRef.current.success(`${res.data.message} Data 6 titik CCTV & Okupansi terupdate.`);
-        }
-        onSaved?.();
-      } catch (err) {
-        toastRef.current.error(getApiError(err, 'Gagal menyimpan sheet AKAP harian.'));
-      } finally {
-        setSaving(false);
-      }
+      return {
+        jenisTrayek: 'AKAP',
+        tanggalPerjalanan: tanggalRef.current,
+        rows: payloadRows,
+        draftRows,
+        deletedIds: targetDeletedIds,
+      };
     },
-    [deletedIds, tanggal, onSaved]
+    [buildCheckpointsPayload]
   );
 
-  const handleSaveAll = useCallback(() => saveRowsToServer(rows), [saveRowsToServer, rows]);
+  const patchDbIdsOntoRows = useCallback((prev: AkapGridRow[], dbRows: ReportPenumpang[]): AkapGridRow[] => {
+    const existingIds = new Set(prev.filter((r) => Boolean(r.id)).map((r) => r.id!));
+    const newDbRows = dbRows.filter((d) => !existingIds.has(d.id));
+    if (newDbRows.length === 0) return prev;
+    const normJam = (j: string) => (j || '').replace(':', '.').replace(/\s*WIB/i, '').trim();
+    const usedIds = new Set<number>();
+    let changed = false;
+
+    const patched = prev.map((r) => {
+      if (r.id) return r;
+      const hasArmada =
+        r.armadaId !== '' || (r.isBackupArmada && (r.backupArmadaLabel || '').trim() !== '');
+      if (!hasArmada) return r;
+
+      const match =
+        newDbRows.find(
+          (d) =>
+            !usedIds.has(d.id) &&
+            (d.slotUrutan ?? -1) === r.slotUrutan &&
+            normJam(d.jamKeberangkatan) === normJam(r.jamKeberangkatan) &&
+            (d.arahRute || '').toUpperCase() === r.arahRute.toUpperCase()
+        ) ||
+        newDbRows.find(
+          (d) =>
+            !usedIds.has(d.id) &&
+            ((r.armadaId !== '' && d.armadaId === Number(r.armadaId)) ||
+              (r.isBackupArmada && d.backupArmadaLabel === r.backupArmadaLabel)) &&
+            normJam(d.jamKeberangkatan) === normJam(r.jamKeberangkatan)
+        );
+      if (!match) return r;
+      usedIds.add(match.id);
+      changed = true;
+      return {
+        ...r,
+        id: match.id,
+        pelanggaran: match.pelanggaran ?? r.pelanggaran,
+      };
+    });
+
+    return changed ? patched : prev;
+  }, []);
+
+  const saveRowsToServer = useCallback(
+    async (
+      targetRows: AkapGridRow[],
+      options?: { silent?: boolean; skipStateMerge?: boolean; mode?: 'manual' | 'auto' | 'flush' }
+    ): Promise<AkapGridRow[] | null> => {
+      const mode = options?.mode ?? 'manual';
+
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+
+      if (inFlightPromiseRef.current) {
+        if (mode === 'auto') {
+          return null;
+        }
+        await inFlightPromiseRef.current;
+        if (mode === 'flush' && editVersionRef.current <= lastSavedVersionRef.current) {
+          return null;
+        }
+        targetRows = rowsRef.current;
+      }
+
+      const versionAtStart = editVersionRef.current;
+      const deletedAtStart = [...deletedIdsRef.current];
+      const payload = buildAkapPayload(targetRows, deletedAtStart);
+
+      if (!payload) {
+        lastSavedVersionRef.current = Math.max(lastSavedVersionRef.current, versionAtStart);
+        if (!unmountedRef.current && editVersionRef.current === versionAtStart) {
+          setDirty(false);
+        }
+        if (!options?.silent && mode === 'manual') {
+          toastRef.current.warning('Belum ada baris atau template AKAP untuk disimpan.');
+        }
+        return null;
+      }
+
+      inFlightVersionRef.current = versionAtStart;
+      if (!unmountedRef.current) setSaving(true);
+
+      let latestDbRows: ReportPenumpang[] = [];
+
+      const runPromise = (async (): Promise<AkapGridRow[] | null> => {
+        try {
+          const res = await api.post<{
+            rows: ReportPenumpang[];
+            draftRows?: DraftAkapPayload[];
+            message: string;
+          }>('/report-penumpang/daily-sheet/save', payload);
+
+          latestDbRows = res.data.rows || [];
+          lastSavedVersionRef.current = Math.max(lastSavedVersionRef.current, versionAtStart);
+
+          if (!unmountedRef.current) {
+            setDeletedIds((prev) => prev.filter((id) => !deletedAtStart.includes(id)));
+          } else {
+            deletedIdsRef.current = deletedIdsRef.current.filter((id) => !deletedAtStart.includes(id));
+          }
+
+          if (mode === 'auto') {
+            if (!unmountedRef.current) {
+              setRows((prev) => patchDbIdsOntoRows(prev, latestDbRows));
+              if (editVersionRef.current === versionAtStart) {
+                setDirty(false);
+              }
+            }
+            return null;
+          }
+
+          if (!options?.skipStateMerge) {
+            const currentSections = sectionsRef.current;
+            const dbRows = latestDbRows.map((r, i) => toAkapGridRow(r, i, currentSections));
+            const returnedDrafts = (res.data.draftRows || []).map((d, i) =>
+              hydrateDraftRow(d, dbRows.length + i + 1, currentSections)
+            );
+            const mergedSaved = [...dbRows, ...returnedDrafts]
+              .sort((a, b) => a.slotUrutan - b.slotUrutan)
+              .map((r, i) => ({ ...r, slotUrutan: i + 1 }));
+            if (!unmountedRef.current) {
+              setRows(mergedSaved);
+              if (editVersionRef.current === versionAtStart) {
+                setDirty(false);
+              }
+            }
+            if (!options?.silent) {
+              toastRef.current.success(`${res.data.message} Data 6 titik CCTV & Okupansi terupdate.`);
+            }
+            if (mode === 'manual') onSaved?.();
+            return mergedSaved;
+          }
+
+          if (!unmountedRef.current && editVersionRef.current === versionAtStart) {
+            setDirty(false);
+          }
+          if (!options?.silent) {
+            toastRef.current.success(`${res.data.message} Data 6 titik CCTV & Okupansi terupdate.`);
+          }
+          if (mode === 'manual') onSaved?.();
+          return null;
+        } catch (err) {
+          toastRef.current.error(getApiError(err, 'Gagal menyimpan sheet AKAP harian.'));
+          return null;
+        } finally {
+          inFlightPromiseRef.current = null;
+          inFlightVersionRef.current = -1;
+          if (!unmountedRef.current) setSaving(false);
+
+          if (
+            editVersionRef.current > lastSavedVersionRef.current &&
+            canSaveRef.current &&
+            !loadingRef.current
+          ) {
+            if (unmountedRef.current) {
+              const patchedRows = patchDbIdsOntoRows(rowsRef.current, latestDbRows);
+              const latestPayload = buildAkapPayload(patchedRows, deletedIdsRef.current);
+              if (latestPayload) {
+                lastSavedVersionRef.current = editVersionRef.current;
+                postDailySheetKeepalive(latestPayload).catch(() => {});
+              }
+            } else {
+              if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+              debounceTimerRef.current = setTimeout(() => {
+                saveRowsToServer(rowsRef.current, { silent: true, mode: 'auto' });
+              }, 800);
+            }
+          }
+        }
+      })();
+
+      inFlightPromiseRef.current = runPromise;
+      return runPromise;
+    },
+    [buildAkapPayload, patchDbIdsOntoRows, onSaved]
+  );
+
+  const flushSave = useCallback(async () => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (inFlightPromiseRef.current) {
+      await inFlightPromiseRef.current;
+    }
+    if (
+      canSaveRef.current &&
+      !loadingRef.current &&
+      editVersionRef.current > lastSavedVersionRef.current
+    ) {
+      await saveRowsToServer(rowsRef.current, {
+        silent: true,
+        skipStateMerge: true,
+        mode: 'flush',
+      });
+    }
+  }, [saveRowsToServer]);
+
+  useImperativeHandle(ref, () => ({ flushSave }), [flushSave]);
+
+  const handleSaveAll = useCallback(
+    () => saveRowsToServer(rowsRef.current, { mode: 'manual' }),
+    [saveRowsToServer]
+  );
+
+  // Auto-save debounce 800ms setelah perubahan terakhir
+  useEffect(() => {
+    if (loading || !canSave || editVersion <= lastSavedVersionRef.current) return;
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      saveRowsToServer(rowsRef.current, { silent: true, mode: 'auto' });
+    }, 800);
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [editVersion, loading, canSave, saveRowsToServer]);
+
+  // Flush saat tab browser disembunyikan / ditutup
+  useEffect(() => {
+    const flushKeepalive = () => {
+      if (
+        !canSaveRef.current ||
+        loadingRef.current ||
+        editVersionRef.current <= lastSavedVersionRef.current ||
+        inFlightVersionRef.current === editVersionRef.current
+      ) {
+        return;
+      }
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      const payload = buildAkapPayload(rowsRef.current, deletedIdsRef.current);
+      if (payload) {
+        lastSavedVersionRef.current = editVersionRef.current;
+        postDailySheetKeepalive(payload).catch(() => {});
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushKeepalive();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flushKeepalive);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flushKeepalive);
+    };
+  }, [buildAkapPayload]);
+
+  // Flush saat komponen di-unmount (pindah menu sidebar / panel lain)
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (inFlightPromiseRef.current) {
+        return;
+      }
+      if (
+        canSaveRef.current &&
+        !loadingRef.current &&
+        editVersionRef.current > lastSavedVersionRef.current
+      ) {
+        const payload = buildAkapPayload(rowsRef.current, deletedIdsRef.current);
+        if (payload) {
+          lastSavedVersionRef.current = editVersionRef.current;
+          postDailySheetKeepalive(payload).catch(() => {});
+        }
+      }
+    };
+  }, [buildAkapPayload]);
 
   const handleChangeDate = useCallback(
     async (nextDate: string) => {
       if (!nextDate || nextDate === tanggal) return;
-      if (dirty && hasPermission('report.create')) {
-        await saveRowsToServer(rows, { silent: true, skipStateMerge: true });
-      }
+      await flushSave();
       setTanggal(nextDate);
     },
-    [tanggal, dirty, hasPermission, saveRowsToServer, rows, setTanggal]
+    [tanggal, flushSave, setTanggal]
   );
 
   useEffect(() => {
@@ -607,7 +941,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
   }, [handleSaveAll, saving, hasPermission]);
 
   const updateRow = (localId: string, patch: Partial<AkapGridRow>) => {
-    setDirty(true);
+    markDirty();
     setRows((prev) =>
       prev.map((r) => {
         if (r.localId !== localId) return r;
@@ -654,7 +988,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
     const created: AkapGridRow[] = [];
     let counter = rows.length;
 
-    for (const sec of AKAP_SERI_SECTIONS) {
+    for (const sec of sections) {
       for (const dir of sec.directions) {
         const seenCount = new Map<string, number>();
         for (const jam of dir.defaultTimes) {
@@ -689,25 +1023,29 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
             warnaStatus: 'PUTIH',
             manualColor: false,
             catatan: '',
+            buktiCekFiles: [],
           });
         }
       }
     }
 
     if (created.length === 0) {
-      toastRef.current.info('Template standar 5 Seri AKAP sudah tersedia pada tanggal ini. Gunakan "+ Baris" di tiap Seri untuk menambah unit.');
+      toastRef.current.info(
+        `Template standar ${sections.length} Seri AKAP sudah tersedia pada tanggal ini. Gunakan "+ Baris" di tiap Seri untuk menambah unit.`
+      );
       return;
     }
 
     const nextRows = [...rows, ...created].map((r, i) => ({ ...r, slotUrutan: i + 1 }));
+    rowsRef.current = nextRows;
     setRows(nextRows);
-    setDirty(true);
-    saveRowsToServer(nextRows, { silent: true });
+    markDirty();
+    saveRowsToServer(nextRows, { silent: true, mode: 'manual' });
     toastRef.current.success(`${created.length} slot template AKAP ditambahkan & tersimpan otomatis sebagai draft.`);
   };
 
   const addRowForSection = (sectionId: string, arahRute: string, defaultJam: string) => {
-    const sec = AKAP_SERI_SECTIONS.find((s) => s.id === sectionId) || AKAP_SERI_SECTIONS[0];
+    const sec = sections.find((s) => s.id === sectionId) || sections[0];
     setRows((prev) => [
       ...prev,
       {
@@ -730,13 +1068,15 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
         warnaStatus: 'PUTIH',
         manualColor: false,
         catatan: '',
+        buktiCekFiles: [],
       },
     ]);
-    setDirty(true);
+    markDirty();
   };
 
   const flipDirection = (row: AkapGridRow) => {
-    const sec = AKAP_SERI_SECTIONS.find((s) => s.id === row.seriGroupId) || findSectionForRoute(row.arahRute);
+    const sec =
+      sections.find((s) => s.id === row.seriGroupId) || findSectionForRoute(row.arahRute, sections, row.seriKode);
     const other = sec.directions.find((d) => d.arahRute !== row.arahRute) || sec.directions[0];
     // Balik urutan nilai titik CCTV agar tetap mengikuti kota aslinya
     updateRow(row.localId, {
@@ -748,7 +1088,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
   const openBackupModal = (row?: AkapGridRow) => {
     if (row) {
       const parts = (row.backupArmadaLabel || '').split(' - ');
-      const sec = AKAP_SERI_SECTIONS.find((s) => s.id === row.seriGroupId) || AKAP_SERI_SECTIONS[0];
+      const sec = sections.find((s) => s.id === row.seriGroupId) || sections[0];
       setBackupModal({
         targetLocalId: row.localId,
         seriGroupId: sec.id,
@@ -760,7 +1100,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
         jamKeberangkatan: row.jamKeberangkatan || '06.00',
       });
     } else {
-      const firstSec = AKAP_SERI_SECTIONS[0];
+      const firstSec = sections[0];
       setBackupModal({
         targetLocalId: null,
         seriGroupId: firstSec.id,
@@ -784,7 +1124,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
     }
     const namaBus = backupModal.namaBus.trim().toUpperCase();
     const label = namaBus ? `${plat} - ${namaBus}` : plat;
-    const sec = AKAP_SERI_SECTIONS.find((s) => s.id === backupModal.seriGroupId) || AKAP_SERI_SECTIONS[0];
+    const sec = sections.find((s) => s.id === backupModal.seriGroupId) || sections[0];
     const resolvedSeriKode = backupModal.seriKode || sec.seriKode;
 
     if (backupModal.targetLocalId) {
@@ -821,11 +1161,12 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
           warnaStatus: 'PUTIH',
           manualColor: false,
           catatan: '',
+          buktiCekFiles: [],
         },
       ]);
-      setDirty(true);
+      markDirty();
     }
-    toastRef.current.info(`Armada Backup (${label}) siap disimpan pada ${resolvedSeriKode}. Tekan Ctrl+S.`);
+    toastRef.current.info(`Armada Backup (${label}) ditambahkan pada ${resolvedSeriKode} & akan tersimpan otomatis.`);
     setBackupModal(null);
   };
 
@@ -908,26 +1249,93 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
   };
 
   const duplicateRow = (row: AkapGridRow) => {
-    const copy: AkapGridRow = { ...row, localId: makeLocalId(), id: undefined, pelanggaran: null };
+    const copy: AkapGridRow = {
+      ...row,
+      localId: makeLocalId(),
+      id: undefined,
+      pelanggaran: null,
+      buktiCekFiles: [],
+    };
     setRows((prev) => {
       const idx = prev.findIndex((p) => p.localId === row.localId);
       const next = [...prev];
       next.splice(idx + 1, 0, copy);
       return next.map((r, i) => ({ ...r, slotUrutan: i + 1 }));
     });
-    setDirty(true);
+    markDirty();
   };
 
   const deleteRow = (row: AkapGridRow) => {
     if (row.id) setDeletedIds((prev) => [...prev, row.id!]);
     setRows((prev) => prev.filter((r) => r.localId !== row.localId).map((r, i) => ({ ...r, slotUrutan: i + 1 })));
-    setDirty(true);
+    markDirty();
   };
+
+  // Handler PDF Bukti Pengecekan per Armada AKAP
+  const activeBuktiCekRow = useMemo(
+    () => (buktiCekModalLocalId ? rows.find((r) => r.localId === buktiCekModalLocalId) || null : null),
+    [buktiCekModalLocalId, rows]
+  );
+
+  const handleEnsureSavedAkapReportId = useCallback(async (): Promise<number | null> => {
+    if (!activeBuktiCekRow) return null;
+    if (activeBuktiCekRow.id) return activeBuktiCekRow.id;
+    if (!hasPermission('report.create')) {
+      toastRef.current.error('Anda tidak memiliki izin menyimpan baris report baru.');
+      return null;
+    }
+    const savedRows = await saveRowsToServer(rows, { silent: true });
+    if (!savedRows) return null;
+    const matched =
+      savedRows.find(
+        (r) =>
+          Boolean(r.id) &&
+          r.slotUrutan === activeBuktiCekRow.slotUrutan &&
+          r.jamKeberangkatan === activeBuktiCekRow.jamKeberangkatan &&
+          r.arahRute === activeBuktiCekRow.arahRute
+      ) ||
+      savedRows.find(
+        (r) =>
+          Boolean(r.id) &&
+          ((activeBuktiCekRow.armadaId !== '' && r.armadaId === activeBuktiCekRow.armadaId) ||
+            (activeBuktiCekRow.isBackupArmada &&
+              r.backupArmadaLabel === activeBuktiCekRow.backupArmadaLabel)) &&
+          r.jamKeberangkatan === activeBuktiCekRow.jamKeberangkatan
+      );
+    if (!matched?.id) {
+      toastRef.current.error('Baris belum tersimpan. Klik "Simpan Semua" lalu unggah ulang PDF.');
+      return null;
+    }
+    setBuktiCekModalLocalId(matched.localId);
+    return matched.id;
+  }, [activeBuktiCekRow, hasPermission, saveRowsToServer, rows]);
+
+  const handleBuktiCekUploaded = useCallback(
+    (reportId: number, uploaded: ReportPenumpangAttachment) => {
+      setRows((prev) =>
+        prev.map((r) =>
+          r.localId === buktiCekModalLocalId || r.id === reportId
+            ? { ...r, buktiCekFiles: [uploaded, ...r.buktiCekFiles] }
+            : r
+        )
+      );
+    },
+    [buktiCekModalLocalId]
+  );
+
+  const handleBuktiCekDeleted = useCallback((detailId: number) => {
+    setRows((prev) =>
+      prev.map((r) => ({
+        ...r,
+        buktiCekFiles: r.buktiCekFiles.filter((f) => f.id !== detailId),
+      }))
+    );
+  }, []);
 
   // Visual row order for ArrowUp/ArrowDown navigation
   const visualRowIds = useMemo(() => {
     const ordered: string[] = [];
-    for (const sec of AKAP_SERI_SECTIONS) {
+    for (const sec of sections) {
       for (const dir of sec.directions) {
         rows
           .filter((r) => r.seriGroupId === sec.id && r.arahRute === dir.arahRute)
@@ -935,7 +1343,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
       }
     }
     return ordered;
-  }, [rows]);
+  }, [rows, sections]);
 
   const handleCellKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
@@ -1011,8 +1419,8 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
   }, [rows]);
 
   const modalSection = backupModal
-    ? AKAP_SERI_SECTIONS.find((s) => s.id === backupModal.seriGroupId) || AKAP_SERI_SECTIONS[0]
-    : AKAP_SERI_SECTIONS[0];
+    ? sections.find((s) => s.id === backupModal.seriGroupId) || sections[0]
+    : sections[0];
 
   return (
     <div className="space-y-4">
@@ -1082,15 +1490,15 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
               </span>
               {saving ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-tam-gold-soft border border-tam-gold/40 px-2.5 py-1 text-tam-brown-900">
-                  <RefreshCw className="h-3 w-3 animate-spin text-tam-bronze" /> Menyimpan...
+                  <RefreshCw className="h-3 w-3 animate-spin text-tam-bronze" /> Menyimpan otomatis...
                 </span>
               ) : dirty ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-300 px-2.5 py-1 text-amber-800">
-                  <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" /> Belum disimpan
+                  <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" /> Menyimpan... (auto-save)
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-emerald-700">
-                  <CheckCircle2 className="h-3 w-3" /> Tersimpan
+                  <CheckCircle2 className="h-3 w-3" /> Tersimpan otomatis
                 </span>
               )}
             </div>
@@ -1180,7 +1588,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
       {/* AKAP Multi-Checkpoint Spreadsheet Table */}
       <Card className="overflow-hidden border-tam-brown-700/30">
         <div className="overflow-x-auto">
-          <table ref={tableRef} className="w-full min-w-[1260px] border-collapse text-xs">
+          <table ref={tableRef} className="w-full min-w-[1324px] border-collapse text-xs">
             <thead>
               <tr className="bg-orange-200/95 text-stone-900 font-extrabold text-[10px] uppercase tracking-tight">
                 <th rowSpan={2} className="border border-stone-400/70 px-2 py-1.5 text-left min-w-[215px]">
@@ -1204,6 +1612,13 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                 <th rowSpan={2} className="border border-stone-400/70 px-1.5 py-1.5 text-center w-[66px]">
                   Jumlah Akhir
                 </th>
+                <th
+                  rowSpan={2}
+                  className="border border-stone-400/70 px-1 py-1.5 text-center w-[64px]"
+                  title="Upload PDF Bukti Pengecekan per Armada"
+                >
+                  Bukti Cek
+                </th>
                 <th rowSpan={2} className="border border-stone-400/70 px-1 py-1.5 text-center w-[76px] no-print">
                   Aksi
                 </th>
@@ -1222,18 +1637,18 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={15} className="py-12 text-center text-tam-muted font-medium">
+                  <td colSpan={16} className="py-12 text-center text-tam-muted font-medium">
                     Memuat sheet AKAP harian...
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={15} className="py-12 text-center space-y-2 bg-white">
+                  <td colSpan={16} className="py-12 text-center space-y-2 bg-white">
                     <div className="text-sm font-bold text-tam-brown-900">
                       Belum ada data Report Penumpang AKAP pada {formatIndoDayHeader(tanggal)}
                     </div>
                     <p className="text-xs text-tam-muted">
-                      Klik <strong>"Template AKAP"</strong> untuk langsung membuat struktur 5 Seri (Bandung, Sukabumi, Medan, Limbanang, Bogor–Lubuk Basung).
+                      Klik <strong>"Template AKAP"</strong> untuk langsung membuat struktur {sections.length} Seri aktif sesuai Katalog Kelas AKAP.
                     </p>
                     <div className="pt-2">
                       <Button variant="gold" size="sm" onClick={generateAkapTemplate}>
@@ -1243,7 +1658,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                   </td>
                 </tr>
               ) : (
-                AKAP_SERI_SECTIONS.map((sec) => {
+                sections.map((sec) => {
                   const secRows = rows.filter((r) => r.seriGroupId === sec.id);
                   const secSubtotal = secRows.reduce((sum, r) => {
                     if (r.statusReport === 'PERJALANAN_OFF') return sum;
@@ -1254,10 +1669,13 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                     <React.Fragment key={sec.id}>
                       {/* Section Header Banner (Seri A/B/F/G) */}
                       <tr className="bg-stone-300/90 text-stone-900">
-                        <td colSpan={15} className="border border-stone-400/80 px-2.5 py-1.5">
+                        <td colSpan={16} className="border border-stone-400/80 px-2.5 py-1.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className={`h-3 w-1.5 rounded-full ${sec.accentClass}`} />
+                              <span
+                                className={`h-3 w-1.5 rounded-full ${sec.accentHex ? '' : sec.accentClass}`}
+                                style={sec.accentHex ? { backgroundColor: sec.accentHex } : undefined}
+                              />
                               <span className="text-[11px] font-extrabold tracking-wide uppercase">
                                 {sec.title}
                               </span>
@@ -1326,7 +1744,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                                   </th>
                                 );
                               })}
-                              <td colSpan={4} className="border border-stone-300 px-1 py-0.5" />
+                              <td colSpan={5} className="border border-stone-300 px-1 py-0.5" />
                             </tr>
 
                             {/* Direction Rows */}
@@ -1488,6 +1906,11 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                                       type="button"
                                       onClick={() => flipDirection(row)}
                                       title="Klik untuk balik arah dalam seri ini"
+                                      style={
+                                        dir.pillHex
+                                          ? { backgroundColor: dir.pillHex, borderColor: dir.pillHex, color: '#FFFFFF' }
+                                          : undefined
+                                      }
                                       className={`w-full rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold tracking-tight transition ${dir.pillClass}`}
                                     >
                                       {row.arahRute}
@@ -1746,6 +2169,47 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                                     />
                                   </td>
 
+                                  {/* BUKTI CEK (PDF per armada) */}
+                                  <td className="border border-stone-300 p-0.5 bg-white text-center align-middle">
+                                    <button
+                                      type="button"
+                                      onClick={() => setBuktiCekModalLocalId(row.localId)}
+                                      title={
+                                        row.buktiCekFiles.length > 0
+                                          ? `${row.buktiCekFiles.length} PDF bukti pengecekan (klik untuk lihat / tambah)`
+                                          : 'Unggah PDF bukti pengecekan armada'
+                                      }
+                                      className={`no-print mx-auto inline-flex items-center justify-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold transition ${
+                                        row.buktiCekFiles.length > 0
+                                          ? 'bg-rose-50 border-rose-400 text-rose-800 hover:bg-rose-100'
+                                          : 'bg-stone-50 border-stone-300 text-stone-500 hover:border-rose-400 hover:bg-rose-50/70 hover:text-rose-800'
+                                      }`}
+                                    >
+                                      {row.buktiCekFiles.length > 0 ? (
+                                        <>
+                                          <FileText className="h-3 w-3 shrink-0" />
+                                          <span>
+                                            {row.buktiCekFiles.length > 1
+                                              ? `PDF (${row.buktiCekFiles.length})`
+                                              : 'PDF'}
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Upload className="h-2.5 w-2.5 shrink-0" />
+                                          <span>PDF</span>
+                                        </>
+                                      )}
+                                    </button>
+                                    <span className="print-only text-[8px] font-bold text-stone-800">
+                                      {row.buktiCekFiles.length > 0
+                                        ? row.buktiCekFiles.length > 1
+                                          ? `PDF (${row.buktiCekFiles.length})`
+                                          : 'PDF'
+                                        : '—'}
+                                    </span>
+                                  </td>
+
                                   {/* AKSI */}
                                   <td className="border border-stone-300 px-0.5 py-0.5 text-center bg-white no-print">
                                     <div className="inline-flex items-center gap-0.5">
@@ -1837,6 +2301,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                         <td className="border border-stone-400/80 px-1 py-1 text-center font-mono text-xs">
                           {secSubtotal}
                         </td>
+                        <td className="border border-stone-400/80 bg-orange-100/70" />
                         <td className="border border-stone-400/80 bg-orange-100/70 no-print" />
                       </tr>
                     </React.Fragment>
@@ -1863,6 +2328,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                   <td className="border border-tam-brown-800 bg-tam-gold text-tam-brown-950 px-1 py-2 text-center font-mono text-sm">
                     {summary.totalAkhir}
                   </td>
+                  <td className="border border-tam-brown-800" />
                   <td className="border border-tam-brown-800 no-print" />
                 </tr>
               </tfoot>
@@ -2105,7 +2571,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                 <select
                   value={backupModal.seriGroupId}
                   onChange={(e) => {
-                    const sec = AKAP_SERI_SECTIONS.find((s) => s.id === e.target.value) || AKAP_SERI_SECTIONS[0];
+                    const sec = sections.find((s) => s.id === e.target.value) || sections[0];
                     setBackupModal({
                       ...backupModal,
                       seriGroupId: sec.id,
@@ -2115,7 +2581,7 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
                   }}
                   className="tam-input"
                 >
-                  {AKAP_SERI_SECTIONS.map((s) => (
+                  {sections.map((s) => (
                     <option key={s.id} value={s.id}>{s.title}</option>
                   ))}
                 </select>
@@ -2194,6 +2660,38 @@ export const ReportPenumpangAkapGrid: React.FC<Props> = ({
           </form>
         )}
       </Modal>
+      {/* Modal PDF Bukti Pengecekan per Armada AKAP */}
+      <ReportDocModal
+        open={Boolean(activeBuktiCekRow)}
+        onClose={() => setBuktiCekModalLocalId(null)}
+        mode="BUKTI_CEK"
+        subtitle={
+          activeBuktiCekRow
+            ? `${
+                activeBuktiCekRow.isBackupArmada
+                  ? activeBuktiCekRow.backupArmadaLabel || 'Armada Backup'
+                  : (() => {
+                      const arm = activeBuktiCekRow.armadaId
+                        ? armadas.find((a) => a.id === Number(activeBuktiCekRow.armadaId))
+                        : undefined;
+                      return arm ? `${arm.platNomor} - ${arm.namaArmada}` : 'Armada belum dipilih';
+                    })()
+              } · ${activeBuktiCekRow.arahRute} · ${activeBuktiCekRow.jamKeberangkatan} WIB · ${formatIndoDayHeader(tanggal)}`
+            : ''
+        }
+        reportId={activeBuktiCekRow?.id}
+        hasArmada={Boolean(
+          activeBuktiCekRow &&
+            (activeBuktiCekRow.armadaId !== '' ||
+              (activeBuktiCekRow.isBackupArmada && (activeBuktiCekRow.backupArmadaLabel || '').trim() !== ''))
+        )}
+        files={activeBuktiCekRow ? activeBuktiCekRow.buktiCekFiles : []}
+        canEdit={hasPermission('report.update')}
+        onEnsureSavedReportId={handleEnsureSavedAkapReportId}
+        onUploaded={handleBuktiCekUploaded}
+        onDeleted={handleBuktiCekDeleted}
+      />
     </div>
   );
-};
+});
+ReportPenumpangAkapGrid.displayName = 'ReportPenumpangAkapGrid';

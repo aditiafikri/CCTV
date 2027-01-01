@@ -80,6 +80,15 @@ export interface Trayek {
   _count?: { armadas: number };
 }
 
+export interface AkapSeriCustomConfig {
+  kotaA?: string;
+  kotaB?: string;
+  jamBerangkat?: string;
+  jamPulang?: string;
+  checkpoints?: string[];
+  gabungKeSeri?: string | null;
+}
+
 export interface KatalogKelas {
   id: number;
   kodeSeri: string;
@@ -91,6 +100,7 @@ export interface KatalogKelas {
   deskripsi?: string | null;
   warnaBadge: string;
   isActive: boolean;
+  akapConfig?: AkapSeriCustomConfig | null;
   _count?: { armadaKelas: number };
 }
 
@@ -127,6 +137,18 @@ export interface ReportPenumpangTitik {
   selisihManifestLoket?: number;
   selisihCctvLoket?: number;
   keterangan?: string | null;
+}
+
+export interface ReportPenumpangAttachment {
+  id: number;
+  tipe: string;
+  judul: string;
+  catatan?: string | null;
+  fileName?: string | null;
+  mimeType?: string | null;
+  fileSize?: number | null;
+  createdByNama: string;
+  createdAt: string;
 }
 
 export interface ReportPenumpang {
@@ -170,15 +192,7 @@ export interface ReportPenumpang {
   katalogKelas?: KatalogKelas | null;
   titiks: ReportPenumpangTitik[];
   pelanggaran?: { id: number; nomorLaporan: string; status: StatusPelanggaran } | null;
-  details?: {
-    id: number;
-    tipe: string;
-    judul: string;
-    catatan?: string | null;
-    fileName?: string | null;
-    createdByNama: string;
-    createdAt: string;
-  }[];
+  details?: ReportPenumpangAttachment[];
   buktiLinks?: {
     buktiCctv: {
       id: number;

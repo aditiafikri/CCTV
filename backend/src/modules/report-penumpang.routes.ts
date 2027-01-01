@@ -5,7 +5,8 @@ import path from 'path';
 import { z } from 'zod';
 import { Prisma, StatusReportPenumpang } from '@prisma/client';
 import { prisma, runTx } from '../config/prisma';
-import { storage, sanitizeFileName } from '../config/storage';
+import { storage, sanitizeFileName, validateMagicBytes } from '../config/storage';
+import { getCfEnv, isCloudflareWorkers } from '../config/cfContext';
 import { requireAuth } from '../middleware/auth.middleware';
 import { requirePermission } from '../middleware/rbac.middleware';
 import { validateBody } from '../middleware/validate.middleware';
@@ -13,6 +14,7 @@ import { asyncHandler, AppError } from '../middleware/error.middleware';
 import { buildPaginatedResponse, parsePagination, parseDateOnly, formatDateOnly } from '../utils/pagination';
 import { calculateReportPenumpang, computeDailyGridRow, computeAkapGridRow, summarizeDailySheet } from '../utils/passengerCalc';
 import { generateDocCode } from '../utils/codeGenerator';
+import { ensureDefaultTrayek } from '../utils/defaultTrayek';
 import { logActivity } from '../utils/audit';
 import { createNotification } from '../utils/notification';
 import {
@@ -622,6 +624,20 @@ router.get(
           katalogKelas: { select: { id: true, kodeSeri: true, namaSeri: true, warnaBadge: true } },
           pelanggaran: { select: { id: true, nomorLaporan: true, status: true } },
           titiks: { orderBy: { urutan: 'asc' } },
+          details: {
+            where: { tipe: { in: ['ATTACHMENT', 'BUKTI_CEK'] } },
+            select: {
+              id: true,
+              tipe: true,
+              judul: true,
+              fileName: true,
+              mimeType: true,
+              fileSize: true,
+              createdByNama: true,
+              createdAt: true,
+            },
+            orderBy: { createdAt: 'desc' },
+          },
         },
         orderBy: [{ slotUrutan: 'asc' }, { jamKeberangkatan: 'asc' }, { id: 'asc' }],
       }),
@@ -687,11 +703,15 @@ router.post(
     const tgl = parseDateOnly(payload.tanggalPerjalanan);
     if (!tgl) throw new AppError('Format tanggal perjalanan tidak valid.', 400);
 
-    const [armadas, trayeks, katalogKelasList] = await Promise.all([
+    const [armadas, rawTrayeks, katalogKelasList] = await Promise.all([
       prisma.armada.findMany({ where: { deletedAt: null }, include: { armadaKelas: true, trayek: true } }),
       prisma.trayek.findMany({ where: { deletedAt: null } }),
       prisma.katalogKelas.findMany({ where: { deletedAt: null } }),
     ]);
+    const trayeks = [...rawTrayeks];
+    if (!trayeks.some((t) => t.jenisTrayek === payload.jenisTrayek)) {
+      trayeks.push(await ensureDefaultTrayek(payload.jenisTrayek));
+    }
     const armadaById = new Map(armadas.map((a) => [a.id, a]));
     const trayekByKode = new Map(trayeks.map((t) => [t.kodeTrayek.toUpperCase().replace(/\s+/g, ''), t]));
     const kelasByKode = new Map(katalogKelasList.map((k) => [k.kodeSeri.toUpperCase().replace(/\s+/g, ''), k]));
@@ -1008,6 +1028,20 @@ router.post(
         katalogKelas: { select: { id: true, kodeSeri: true, namaSeri: true, warnaBadge: true } },
         pelanggaran: { select: { id: true, nomorLaporan: true, status: true } },
         titiks: { orderBy: { urutan: 'asc' } },
+        details: {
+          where: { tipe: { in: ['ATTACHMENT', 'BUKTI_CEK'] } },
+          select: {
+            id: true,
+            tipe: true,
+            judul: true,
+            fileName: true,
+            mimeType: true,
+            fileSize: true,
+            createdByNama: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: 'desc' },
+        },
       },
       orderBy: [{ slotUrutan: 'asc' }, { jamKeberangkatan: 'asc' }, { id: 'asc' }],
     });
@@ -1391,25 +1425,93 @@ router.post(
     const report = await prisma.reportPenumpang.findFirst({ where: { id, deletedAt: null } });
     if (!report) throw new AppError('Report tidak ditemukan.', 404);
 
+    const tipe: 'ATTACHMENT' | 'BUKTI_CEK' =
+      req.body.tipe === 'BUKTI_CEK' ? 'BUKTI_CEK' : 'ATTACHMENT';
     const ext = path.extname(req.file.originalname).toLowerCase();
-    if (!['.pdf', '.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
-      throw new AppError('Lampiran hanya mendukung format PDF atau gambar (JPG/PNG/WebP).', 400);
+
+    if (tipe === 'BUKTI_CEK') {
+      if (ext !== '.pdf') {
+        throw new AppError('Bukti pengecekan hanya mendukung format file PDF.', 400);
+      }
+      if (!validateMagicBytes(req.file.buffer, 'DOKUMEN_PDF')) {
+        throw new AppError('Isi file tidak sesuai format dokumen PDF.', 400);
+      }
+    } else {
+      if (!['.pdf', '.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
+        throw new AppError('Lampiran hanya mendukung format PDF atau gambar (JPG/PNG/WebP).', 400);
+      }
+
+      const kategoriMagic = ext === '.pdf' ? 'DOKUMEN_PDF' : 'IMAGE';
+      if (!validateMagicBytes(req.file.buffer, kategoriMagic)) {
+        throw new AppError('Isi file tidak sesuai format PDF atau gambar (JPG/PNG/WebP).', 400);
+      }
     }
 
-    const saved = await storage.saveBuffer(req.file.buffer, 'attachments', ext);
+    const safeName = sanitizeFileName(req.file.originalname);
+    const judul = String(req.body.judul || safeName).trim() || safeName;
+    const useInlineDb = isCloudflareWorkers() && !getCfEnv()?.BUCKET;
+    const maxInlineBytes = Math.floor(1.5 * 1024 * 1024);
+
+    let storageKey: string;
+    let fileSize: number;
+    let changesJson: Prisma.InputJsonValue | undefined;
+
+    if (useInlineDb) {
+      if (req.file.buffer.length > maxInlineBytes) {
+        throw new AppError(
+          'Ukuran file terlalu besar untuk penyimpanan D1 (maks. 1,5 MB tanpa R2). Perkecil ukuran file atau aktifkan Cloudflare R2.',
+          413
+        );
+      }
+      storageKey = 'db-inline';
+      fileSize = req.file.buffer.length;
+      changesJson = { inlineBase64: req.file.buffer.toString('base64') };
+    } else {
+      const saved = await storage.saveBuffer(req.file.buffer, 'attachments', ext);
+      storageKey = saved.storageKey;
+      fileSize = saved.size;
+    }
+
     const detail = await prisma.reportPenumpangDetail.create({
       data: {
         reportId: id,
-        tipe: 'ATTACHMENT',
-        judul: String(req.body.judul || sanitizeFileName(req.file.originalname)),
+        tipe,
+        judul,
         catatan: req.body.catatan ? String(req.body.catatan) : null,
-        fileName: sanitizeFileName(req.file.originalname),
-        storageKey: saved.storageKey,
-        mimeType: req.file.mimetype,
-        fileSize: BigInt(saved.size),
+        fileName: safeName,
+        storageKey,
+        mimeType:
+          tipe === 'BUKTI_CEK'
+            ? 'application/pdf'
+            : req.file.mimetype || (ext === '.pdf' ? 'application/pdf' : 'image/jpeg'),
+        fileSize: BigInt(fileSize),
+        ...(changesJson ? { changesJson } : {}),
         createdByNama: req.user!.fullName,
       },
+      select: {
+        id: true,
+        tipe: true,
+        judul: true,
+        catatan: true,
+        fileName: true,
+        mimeType: true,
+        fileSize: true,
+        createdByNama: true,
+        createdAt: true,
+      },
     });
+
+    await logActivity(
+      {
+        userNama: req.user!.fullName,
+        action: tipe === 'BUKTI_CEK' ? 'UPLOAD_BUKTI_CEK_PDF' : 'UPLOAD_SJ_ATTACHMENT',
+        module: 'report_penumpang',
+        entityType: 'ReportPenumpangDetail',
+        entityId: detail.id,
+        description: `Mengunggah ${tipe === 'BUKTI_CEK' ? 'bukti cek PDF' : 'dokumen'} "${judul}" (${safeName}) pada report ${report.nomorReport}.`,
+      },
+      req
+    );
 
     res.status(201).json({ data: detail });
   })
@@ -1423,10 +1525,61 @@ router.get(
     const detail = await prisma.reportPenumpangDetail.findUnique({ where: { id: detailId } });
     if (!detail || !detail.storageKey) throw new AppError('Lampiran tidak ditemukan.', 404);
 
+    const inline = req.query.inline === '1' || req.query.inline === 'true';
+    const disposition = inline ? 'inline' : 'attachment';
+    const safeName = sanitizeFileName(detail.fileName || 'lampiran');
+
+    if (detail.storageKey === 'db-inline') {
+      const payload = detail.changesJson as { inlineBase64?: string } | null;
+      if (!payload?.inlineBase64) {
+        throw new AppError('Isi dokumen tidak tersedia di database.', 404);
+      }
+      const buf = Buffer.from(payload.inlineBase64, 'base64');
+      res.setHeader('Content-Type', detail.mimeType || 'application/octet-stream');
+      res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+      res.setHeader('Content-Length', String(buf.length));
+      res.send(buf);
+      return;
+    }
+
     const result = await storage.getReadStream(detail.storageKey);
     res.setHeader('Content-Type', detail.mimeType || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `attachment; filename="${sanitizeFileName(detail.fileName || 'lampiran')}"`);
+    res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+    res.setHeader('Content-Length', String(result.totalSize));
     result.stream.pipe(res);
+  })
+);
+
+router.delete(
+  '/attachments/:detailId',
+  requirePermission('report.update'),
+  asyncHandler(async (req, res) => {
+    const detailId = Number(req.params.detailId);
+    const detail = await prisma.reportPenumpangDetail.findFirst({
+      where: { id: detailId, tipe: { in: ['ATTACHMENT', 'BUKTI_CEK'] } },
+      include: { report: { select: { nomorReport: true } } },
+    });
+    const isBuktiCek = detail?.tipe === 'BUKTI_CEK';
+    if (!detail) throw new AppError('Dokumen lampiran tidak ditemukan.', 404);
+
+    if (detail.storageKey && detail.storageKey !== 'db-inline') {
+      await storage.deleteFile(detail.storageKey);
+    }
+    await prisma.reportPenumpangDetail.delete({ where: { id: detailId } });
+
+    await logActivity(
+      {
+        userNama: req.user!.fullName,
+        action: isBuktiCek ? 'DELETE_BUKTI_CEK_PDF' : 'DELETE_SJ_ATTACHMENT',
+        module: 'report_penumpang',
+        entityType: 'ReportPenumpangDetail',
+        entityId: detailId,
+        description: `Menghapus ${isBuktiCek ? 'bukti cek PDF' : 'dokumen'} "${detail.judul}" (${detail.fileName || '-'}) dari report ${detail.report.nomorReport}.`,
+      },
+      req
+    );
+
+    res.json({ message: isBuktiCek ? 'PDF bukti pengecekan berhasil dihapus.' : 'Dokumen SJ berhasil dihapus.' });
   })
 );
 

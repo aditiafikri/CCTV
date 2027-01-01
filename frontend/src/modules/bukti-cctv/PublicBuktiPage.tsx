@@ -129,9 +129,13 @@ export const PublicBuktiPage: React.FC = () => {
               <div className="flex items-start gap-2">
                 <Calendar className="h-4 w-4 text-tam-bronze shrink-0 mt-0.5" />
                 <div>
-                  <div className="text-tam-muted">Tanggal & Jam</div>
+                  <div className="text-tam-muted">
+                    {data.jamKejadian && data.jamKejadian !== '-' ? 'Tanggal & Jam' : 'Tanggal Kejadian'}
+                  </div>
                   <div className="font-bold text-tam-brown-900">{formatDate(data.tanggalKejadian)}</div>
-                  <div className="text-[11px] text-stone-600">Pukul {data.jamKejadian}</div>
+                  {data.jamKejadian && data.jamKejadian !== '-' && (
+                    <div className="text-[11px] text-stone-600">Pukul {data.jamKejadian}</div>
+                  )}
                 </div>
               </div>
               <div className="flex items-start gap-2">

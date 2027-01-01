@@ -1,4 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useCallback,
+  useImperativeHandle,
+} from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
@@ -21,13 +28,23 @@ import {
   X,
   Pencil,
   BusFront,
+  FileCheck2,
+  Upload,
+  FileText,
 } from 'lucide-react';
 import { api, getApiError } from '@/services/api';
-import { Armada, JenisTrayek, ReportPenumpang, StatusReportPenumpang, Trayek } from '@/types';
+import { Armada, JenisTrayek, ReportPenumpang, ReportPenumpangAttachment, StatusReportPenumpang, Trayek } from '@/types';
 import { Button, Card, Modal } from '@/components/ui';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { toInputDate } from '@/utils/format';
+import { ReportDocModal, ReportDocMode } from './ReportDocModal';
+import {
+  postDailySheetKeepalive,
+  ReportGridHandle,
+  toPayloadNonNegInt,
+  toPayloadSignedInt,
+} from './autoSaveUtils';
 
 type WarnaStatus = 'HIJAU' | 'KUNING' | 'MERAH' | 'PUTIH';
 
@@ -52,6 +69,8 @@ interface GridRow {
   warnaStatus: WarnaStatus;
   manualColor: boolean;
   catatan: string;
+  sjFiles: ReportPenumpangAttachment[];
+  buktiCekFiles: ReportPenumpangAttachment[];
   pelanggaran?: { id: number; nomorLaporan: string; status: string } | null;
 }
 
@@ -288,6 +307,8 @@ function toGridRow(r: ReportPenumpang, idx: number): GridRow {
     warnaStatus: (r.warnaStatus as WarnaStatus) || 'PUTIH',
     manualColor: true,
     catatan: r.catatan || '',
+    sjFiles: (r.details || []).filter((d) => d.tipe === 'ATTACHMENT'),
+    buktiCekFiles: (r.details || []).filter((d) => d.tipe === 'BUKTI_CEK'),
     pelanggaran: r.pelanggaran ?? null,
   };
 }
@@ -302,7 +323,7 @@ interface Props {
   onSaved?: () => void;
 }
 
-export const ReportPenumpangDailyGrid: React.FC<Props> = ({
+export const ReportPenumpangDailyGrid = React.forwardRef<ReportGridHandle, Props>(({
   jenisTrayek,
   armadas,
   trayeks,
@@ -310,8 +331,9 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
   onTanggalChange,
   onEscalate,
   onSaved,
-}) => {
+}, ref) => {
   const { hasPermission } = useAuth();
+  const canSave = hasPermission('report.create');
   const toast = useToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
@@ -336,6 +358,38 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [editVersion, setEditVersion] = useState(0);
+
+  // Version, concurrency & latest refs untuk auto-save tanpa ganggu fokus kursor
+  const editVersionRef = useRef(0);
+  const lastSavedVersionRef = useRef(0);
+  const inFlightPromiseRef = useRef<Promise<GridRow[] | null> | null>(null);
+  const inFlightVersionRef = useRef(-1);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unmountedRef = useRef(false);
+
+  const rowsRef = useRef<GridRow[]>(rows);
+  rowsRef.current = rows;
+  const deletedIdsRef = useRef<number[]>(deletedIds);
+  deletedIdsRef.current = deletedIds;
+  const manualManifestPkuRef = useRef(manualManifestPku);
+  manualManifestPkuRef.current = manualManifestPku;
+  const manualManifestDumaiRef = useRef(manualManifestDumai);
+  manualManifestDumaiRef.current = manualManifestDumai;
+  const tanggalRef = useRef(tanggal);
+  tanggalRef.current = tanggal;
+  const jenisTrayekRef = useRef(jenisTrayek);
+  jenisTrayekRef.current = jenisTrayek;
+  const canSaveRef = useRef(canSave);
+  canSaveRef.current = canSave;
+  const loadingRef = useRef(loading);
+  loadingRef.current = loading;
+
+  const markDirty = useCallback(() => {
+    editVersionRef.current += 1;
+    setEditVersion(editVersionRef.current);
+    setDirty(true);
+  }, []);
 
   // Drag-and-drop state
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -354,6 +408,9 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
     jamKeberangkatan: string;
     arahRute: string;
   } | null>(null);
+
+  // Modal Dokumen (SJ & PDF Bukti Pengecekan) per armada
+  const [docModal, setDocModal] = useState<{ localId: string; mode: ReportDocMode } | null>(null);
 
   const tableRef = useRef<HTMLTableElement>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
@@ -441,6 +498,8 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
           warnaStatus: (d.warnaStatus as WarnaStatus) || 'PUTIH',
           manualColor: Boolean(d.manualColor),
           catatan: d.catatan || '',
+          sjFiles: [],
+          buktiCekFiles: [],
         }));
 
         const merged = [...dbGridRows, ...draftGridRows]
@@ -461,6 +520,9 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
         );
         setDeletedIds([]);
         setDirty(false);
+        editVersionRef.current = 0;
+        lastSavedVersionRef.current = 0;
+        setEditVersion(0);
       } catch (err) {
         toastRef.current.error(getApiError(err, 'Gagal memuat sheet report harian.'));
       } finally {
@@ -474,8 +536,13 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
     loadSheet(tanggal);
   }, [tanggal, jenisTrayek, loadSheet]);
 
-  const saveRowsToServer = useCallback(
-    async (targetRows: GridRow[], options?: { silent?: boolean; skipStateMerge?: boolean }) => {
+  const buildDailyPayload = useCallback(
+    (
+      targetRows: GridRow[],
+      targetDeletedIds: number[],
+      targetManPku: string,
+      targetManDumai: string
+    ): Record<string, unknown> | null => {
       const payloadRows: Record<string, unknown>[] = [];
       const draftRows: Record<string, unknown>[] = [];
 
@@ -486,16 +553,14 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
           arahRute: r.arahRute,
           namaSopir: r.namaSopir.trim(),
           jamKeberangkatan: r.jamKeberangkatan.trim() || '00.00',
-          loketVal: r.loketVal.trim() === '' ? null : Number(r.loketVal),
-          manifestVal: r.manifestVal.trim() === '' ? null : Number(r.manifestVal),
-          cctvVal: r.cctvVal.trim() === '' ? null : Number(r.cctvVal),
-          selisihTanya: r.selisihTanya.trim() === '' ? null : Number(r.selisihTanya),
+          loketVal: toPayloadNonNegInt(r.loketVal),
+          manifestVal: toPayloadNonNegInt(r.manifestVal),
+          cctvVal: toPayloadNonNegInt(r.cctvVal),
+          selisihTanya: toPayloadSignedInt(r.selisihTanya),
           jumlahNumpangTransit:
-            r.statusReport === 'NUMPANG_TRANSIT' && r.jumlahNumpangTransit.trim() !== ''
-              ? Number(r.jumlahNumpangTransit)
-              : null,
-          jumlahAkhirPku: r.jumlahAkhirPku.trim() === '' ? null : Number(r.jumlahAkhirPku),
-          jumlahAkhirDumai: r.jumlahAkhirDumai.trim() === '' ? null : Number(r.jumlahAkhirDumai),
+            r.statusReport === 'NUMPANG_TRANSIT' ? toPayloadNonNegInt(r.jumlahNumpangTransit) : null,
+          jumlahAkhirPku: toPayloadNonNegInt(r.jumlahAkhirPku),
+          jumlahAkhirDumai: toPayloadNonNegInt(r.jumlahAkhirDumai),
           warnaStatus: r.warnaStatus,
           manualColor: r.manualColor,
           statusReport: r.statusReport,
@@ -522,99 +587,370 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
         }
       });
 
-      if (payloadRows.length === 0 && draftRows.length === 0 && deletedIds.length === 0 && manualManifestPku.trim() === '' && manualManifestDumai.trim() === '') {
-        if (!options?.silent) {
-          toastRef.current.warning('Belum ada baris atau slot jadwal untuk disimpan.');
-        }
-        return;
+      const manPku = toPayloadNonNegInt(targetManPku);
+      const manDumai = toPayloadNonNegInt(targetManDumai);
+
+      if (
+        payloadRows.length === 0 &&
+        draftRows.length === 0 &&
+        targetDeletedIds.length === 0 &&
+        targetManPku.trim() === '' &&
+        targetManDumai.trim() === ''
+      ) {
+        return null;
       }
 
-      setSaving(true);
-      try {
-        const res = await api.post<{
-          rows: ReportPenumpang[];
-          draftRows?: Partial<GridRow>[];
-          message: string;
-          manualManifest?: { manifestPku: number | null; manifestDumai: number | null };
-        }>('/report-penumpang/daily-sheet/save', {
-          jenisTrayek,
-          tanggalPerjalanan: tanggal,
-          rows: payloadRows,
-          draftRows,
-          deletedIds,
-          manualManifest: {
-            manifestPku: manualManifestPku.trim() === '' ? null : Number(manualManifestPku),
-            manifestDumai: manualManifestDumai.trim() === '' ? null : Number(manualManifestDumai),
-          },
-        });
-
-        if (!options?.skipStateMerge) {
-          const dbGridRows = res.data.rows.map(toGridRow);
-          const returnedDrafts: GridRow[] = (res.data.draftRows || []).map((d, i) => ({
-            localId: d.localId || makeLocalId(),
-            slotUrutan: Number(d.slotUrutan) || dbGridRows.length + i + 1,
-            armadaId: '',
-            arahRute: d.arahRute || (jenisTrayek === 'AKDP' ? 'PKU - DUMAI' : 'PKU - SUKABUMI'),
-            namaSopir: d.namaSopir || '',
-            jamKeberangkatan: d.jamKeberangkatan || '06.30',
-            loketVal: d.loketVal !== null && d.loketVal !== undefined ? String(d.loketVal) : '',
-            manifestVal: d.manifestVal !== null && d.manifestVal !== undefined ? String(d.manifestVal) : '',
-            cctvVal: d.cctvVal !== null && d.cctvVal !== undefined ? String(d.cctvVal) : '',
-            selisihTanya: d.selisihTanya !== null && d.selisihTanya !== undefined ? String(d.selisihTanya) : '',
-            jumlahNumpangTransit:
-              d.jumlahNumpangTransit !== null && d.jumlahNumpangTransit !== undefined
-                ? String(d.jumlahNumpangTransit)
-                : '',
-            jumlahAkhirPku:
-              d.jumlahAkhirPku !== null && d.jumlahAkhirPku !== undefined ? String(d.jumlahAkhirPku) : '',
-            jumlahAkhirDumai:
-              d.jumlahAkhirDumai !== null && d.jumlahAkhirDumai !== undefined ? String(d.jumlahAkhirDumai) : '',
-            statusReport: (d.statusReport as StatusReportPenumpang) || 'BELUM_DIPERIKSA',
-            warnaStatus: (d.warnaStatus as WarnaStatus) || 'PUTIH',
-            manualColor: Boolean(d.manualColor),
-            catatan: d.catatan || '',
-          }));
-          setRows(
-            [...dbGridRows, ...returnedDrafts]
-              .sort((a, b) => a.slotUrutan - b.slotUrutan)
-              .map((r, i) => ({ ...r, slotUrutan: i + 1 }))
-          );
-          if (res.data.manualManifest) {
-            setManualManifestPku(
-              res.data.manualManifest.manifestPku !== null ? String(res.data.manualManifest.manifestPku) : ''
-            );
-            setManualManifestDumai(
-              res.data.manualManifest.manifestDumai !== null ? String(res.data.manualManifest.manifestDumai) : ''
-            );
-          }
-          setDeletedIds([]);
-          setDirty(false);
-        }
-        if (!options?.silent) {
-          toastRef.current.success(`${res.data.message} Laporan Okupansi otomatis terupdate.`);
-        }
-        onSaved?.();
-      } catch (err) {
-        toastRef.current.error(getApiError(err, 'Gagal menyimpan sheet harian.'));
-      } finally {
-        setSaving(false);
-      }
+      return {
+        jenisTrayek: jenisTrayekRef.current,
+        tanggalPerjalanan: tanggalRef.current,
+        rows: payloadRows,
+        draftRows,
+        deletedIds: targetDeletedIds,
+        manualManifest: {
+          manifestPku: manPku,
+          manifestDumai: manDumai,
+        },
+      };
     },
-    [deletedIds, jenisTrayek, tanggal, manualManifestPku, manualManifestDumai, onSaved]
+    []
   );
 
-  const handleSaveAll = useCallback(() => saveRowsToServer(rows), [saveRowsToServer, rows]);
+  const patchDbIdsOntoRows = useCallback((prev: GridRow[], dbRows: ReportPenumpang[]): GridRow[] => {
+    const existingIds = new Set(prev.filter((r) => Boolean(r.id)).map((r) => r.id!));
+    const newDbRows = dbRows.filter((d) => !existingIds.has(d.id));
+    if (newDbRows.length === 0) return prev;
+    const normJam = (j: string) => (j || '').replace(':', '.').replace(/\s*WIB/i, '').trim();
+    const usedIds = new Set<number>();
+    let changed = false;
+
+    const patched = prev.map((r) => {
+      if (r.id) return r;
+      const hasArmada =
+        r.armadaId !== '' || (r.isBackupArmada && (r.backupArmadaLabel || '').trim() !== '');
+      if (!hasArmada) return r;
+
+      const match =
+        newDbRows.find(
+          (d) =>
+            !usedIds.has(d.id) &&
+            (d.slotUrutan ?? -1) === r.slotUrutan &&
+            normJam(d.jamKeberangkatan) === normJam(r.jamKeberangkatan) &&
+            (d.arahRute || '').toUpperCase() === r.arahRute.toUpperCase()
+        ) ||
+        newDbRows.find(
+          (d) =>
+            !usedIds.has(d.id) &&
+            ((r.armadaId !== '' && d.armadaId === Number(r.armadaId)) ||
+              (r.isBackupArmada && d.backupArmadaLabel === r.backupArmadaLabel)) &&
+            normJam(d.jamKeberangkatan) === normJam(r.jamKeberangkatan)
+        );
+      if (!match) return r;
+      usedIds.add(match.id);
+      changed = true;
+      return {
+        ...r,
+        id: match.id,
+        pelanggaran: match.pelanggaran ?? r.pelanggaran,
+      };
+    });
+
+    return changed ? patched : prev;
+  }, []);
+
+  const saveRowsToServer = useCallback(
+    async (
+      targetRows: GridRow[],
+      options?: { silent?: boolean; skipStateMerge?: boolean; mode?: 'manual' | 'auto' | 'flush' }
+    ): Promise<GridRow[] | null> => {
+      const mode = options?.mode ?? 'manual';
+
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+
+      if (inFlightPromiseRef.current) {
+        if (mode === 'auto') {
+          return null;
+        }
+        await inFlightPromiseRef.current;
+        if (mode === 'flush' && editVersionRef.current <= lastSavedVersionRef.current) {
+          return null;
+        }
+        targetRows = rowsRef.current;
+      }
+
+      const versionAtStart = editVersionRef.current;
+      const deletedAtStart = [...deletedIdsRef.current];
+      const manPkuSnapshot = manualManifestPkuRef.current;
+      const manDumaiSnapshot = manualManifestDumaiRef.current;
+
+      const payload = buildDailyPayload(targetRows, deletedAtStart, manPkuSnapshot, manDumaiSnapshot);
+      if (!payload) {
+        lastSavedVersionRef.current = Math.max(lastSavedVersionRef.current, versionAtStart);
+        if (!unmountedRef.current && editVersionRef.current === versionAtStart) {
+          setDirty(false);
+        }
+        if (!options?.silent && mode === 'manual') {
+          toastRef.current.warning('Belum ada baris atau slot jadwal untuk disimpan.');
+        }
+        return null;
+      }
+
+      inFlightVersionRef.current = versionAtStart;
+      if (!unmountedRef.current) setSaving(true);
+
+      let latestDbRows: ReportPenumpang[] = [];
+
+      const runPromise = (async (): Promise<GridRow[] | null> => {
+        try {
+          const res = await api.post<{
+            rows: ReportPenumpang[];
+            draftRows?: Partial<GridRow>[];
+            message: string;
+            manualManifest?: { manifestPku: number | null; manifestDumai: number | null };
+          }>('/report-penumpang/daily-sheet/save', payload);
+
+          latestDbRows = res.data.rows || [];
+          lastSavedVersionRef.current = Math.max(lastSavedVersionRef.current, versionAtStart);
+
+          if (!unmountedRef.current) {
+            setDeletedIds((prev) => prev.filter((id) => !deletedAtStart.includes(id)));
+          } else {
+            deletedIdsRef.current = deletedIdsRef.current.filter((id) => !deletedAtStart.includes(id));
+          }
+
+          if (mode === 'auto') {
+            if (!unmountedRef.current) {
+              setRows((prev) => patchDbIdsOntoRows(prev, latestDbRows));
+              if (editVersionRef.current === versionAtStart) {
+                setDirty(false);
+              }
+            }
+            return null;
+          }
+
+          if (!options?.skipStateMerge) {
+            const dbGridRows = latestDbRows.map(toGridRow);
+            const returnedDrafts: GridRow[] = (res.data.draftRows || []).map((d, i) => ({
+              localId: d.localId || makeLocalId(),
+              slotUrutan: Number(d.slotUrutan) || dbGridRows.length + i + 1,
+              armadaId: '',
+              arahRute: d.arahRute || (jenisTrayekRef.current === 'AKDP' ? 'PKU - DUMAI' : 'PKU - SUKABUMI'),
+              namaSopir: d.namaSopir || '',
+              jamKeberangkatan: d.jamKeberangkatan || '06.30',
+              loketVal: d.loketVal !== null && d.loketVal !== undefined ? String(d.loketVal) : '',
+              manifestVal: d.manifestVal !== null && d.manifestVal !== undefined ? String(d.manifestVal) : '',
+              cctvVal: d.cctvVal !== null && d.cctvVal !== undefined ? String(d.cctvVal) : '',
+              selisihTanya: d.selisihTanya !== null && d.selisihTanya !== undefined ? String(d.selisihTanya) : '',
+              jumlahNumpangTransit:
+                d.jumlahNumpangTransit !== null && d.jumlahNumpangTransit !== undefined
+                  ? String(d.jumlahNumpangTransit)
+                  : '',
+              jumlahAkhirPku:
+                d.jumlahAkhirPku !== null && d.jumlahAkhirPku !== undefined ? String(d.jumlahAkhirPku) : '',
+              jumlahAkhirDumai:
+                d.jumlahAkhirDumai !== null && d.jumlahAkhirDumai !== undefined ? String(d.jumlahAkhirDumai) : '',
+              statusReport: (d.statusReport as StatusReportPenumpang) || 'BELUM_DIPERIKSA',
+              warnaStatus: (d.warnaStatus as WarnaStatus) || 'PUTIH',
+              manualColor: Boolean(d.manualColor),
+              catatan: d.catatan || '',
+              sjFiles: [],
+              buktiCekFiles: [],
+            }));
+            const mergedSaved = [...dbGridRows, ...returnedDrafts]
+              .sort((a, b) => a.slotUrutan - b.slotUrutan)
+              .map((r, i) => ({ ...r, slotUrutan: i + 1 }));
+            if (!unmountedRef.current) {
+              setRows(mergedSaved);
+              if (res.data.manualManifest) {
+                setManualManifestPku(
+                  res.data.manualManifest.manifestPku !== null ? String(res.data.manualManifest.manifestPku) : ''
+                );
+                setManualManifestDumai(
+                  res.data.manualManifest.manifestDumai !== null ? String(res.data.manualManifest.manifestDumai) : ''
+                );
+              }
+              if (editVersionRef.current === versionAtStart) {
+                setDirty(false);
+              }
+            }
+            if (!options?.silent) {
+              toastRef.current.success(`${res.data.message} Laporan Okupansi otomatis terupdate.`);
+            }
+            if (mode === 'manual') onSaved?.();
+            return mergedSaved;
+          }
+
+          if (!unmountedRef.current && editVersionRef.current === versionAtStart) {
+            setDirty(false);
+          }
+          if (!options?.silent) {
+            toastRef.current.success(`${res.data.message} Laporan Okupansi otomatis terupdate.`);
+          }
+          if (mode === 'manual') onSaved?.();
+          return null;
+        } catch (err) {
+          toastRef.current.error(getApiError(err, 'Gagal menyimpan sheet harian.'));
+          return null;
+        } finally {
+          inFlightPromiseRef.current = null;
+          inFlightVersionRef.current = -1;
+          if (!unmountedRef.current) setSaving(false);
+
+          // Jika ada ketikan baru selama request berjalan
+          if (
+            editVersionRef.current > lastSavedVersionRef.current &&
+            canSaveRef.current &&
+            !loadingRef.current
+          ) {
+            if (unmountedRef.current) {
+              const patchedRows = patchDbIdsOntoRows(rowsRef.current, latestDbRows);
+              const latestPayload = buildDailyPayload(
+                patchedRows,
+                deletedIdsRef.current,
+                manualManifestPkuRef.current,
+                manualManifestDumaiRef.current
+              );
+              if (latestPayload) {
+                lastSavedVersionRef.current = editVersionRef.current;
+                postDailySheetKeepalive(latestPayload).catch(() => {});
+              }
+            } else {
+              if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+              debounceTimerRef.current = setTimeout(() => {
+                saveRowsToServer(rowsRef.current, { silent: true, mode: 'auto' });
+              }, 800);
+            }
+          }
+        }
+      })();
+
+      inFlightPromiseRef.current = runPromise;
+      return runPromise;
+    },
+    [buildDailyPayload, patchDbIdsOntoRows, onSaved]
+  );
+
+  const flushSave = useCallback(async () => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (inFlightPromiseRef.current) {
+      await inFlightPromiseRef.current;
+    }
+    if (
+      canSaveRef.current &&
+      !loadingRef.current &&
+      editVersionRef.current > lastSavedVersionRef.current
+    ) {
+      await saveRowsToServer(rowsRef.current, {
+        silent: true,
+        skipStateMerge: true,
+        mode: 'flush',
+      });
+    }
+  }, [saveRowsToServer]);
+
+  useImperativeHandle(ref, () => ({ flushSave }), [flushSave]);
+
+  const handleSaveAll = useCallback(
+    () => saveRowsToServer(rowsRef.current, { mode: 'manual' }),
+    [saveRowsToServer]
+  );
+
+  // Auto-save debounce 800ms setelah perubahan terakhir
+  useEffect(() => {
+    if (loading || !canSave || editVersion <= lastSavedVersionRef.current) return;
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      saveRowsToServer(rowsRef.current, { silent: true, mode: 'auto' });
+    }, 800);
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [editVersion, loading, canSave, saveRowsToServer]);
+
+  // Flush saat tab browser disembunyikan / ditutup
+  useEffect(() => {
+    const flushKeepalive = () => {
+      if (
+        !canSaveRef.current ||
+        loadingRef.current ||
+        editVersionRef.current <= lastSavedVersionRef.current ||
+        inFlightVersionRef.current === editVersionRef.current
+      ) {
+        return;
+      }
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      const payload = buildDailyPayload(
+        rowsRef.current,
+        deletedIdsRef.current,
+        manualManifestPkuRef.current,
+        manualManifestDumaiRef.current
+      );
+      if (payload) {
+        lastSavedVersionRef.current = editVersionRef.current;
+        postDailySheetKeepalive(payload).catch(() => {});
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushKeepalive();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flushKeepalive);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flushKeepalive);
+    };
+  }, [buildDailyPayload]);
+
+  // Flush saat komponen di-unmount (pindah menu sidebar / panel lain)
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (inFlightPromiseRef.current) {
+        return;
+      }
+      if (
+        canSaveRef.current &&
+        !loadingRef.current &&
+        editVersionRef.current > lastSavedVersionRef.current
+      ) {
+        const payload = buildDailyPayload(
+          rowsRef.current,
+          deletedIdsRef.current,
+          manualManifestPkuRef.current,
+          manualManifestDumaiRef.current
+        );
+        if (payload) {
+          lastSavedVersionRef.current = editVersionRef.current;
+          postDailySheetKeepalive(payload).catch(() => {});
+        }
+      }
+    };
+  }, [buildDailyPayload]);
 
   // Auto-save sebelum pindah tanggal supaya slot/perubahan tidak pernah hilang
   const handleChangeDate = useCallback(
     async (nextDate: string) => {
       if (!nextDate || nextDate === tanggal) return;
-      if (dirty && hasPermission('report.create')) {
-        await saveRowsToServer(rows, { silent: true, skipStateMerge: true });
-      }
+      await flushSave();
       setTanggal(nextDate);
     },
-    [tanggal, dirty, hasPermission, saveRowsToServer, rows, setTanggal]
+    [tanggal, flushSave, setTanggal]
   );
 
   // Shortcut Ctrl+S
@@ -632,7 +968,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
   }, [handleSaveAll, saving, hasPermission]);
 
   const updateRow = (localId: string, patch: Partial<GridRow>) => {
-    setDirty(true);
+    markDirty();
     setRows((prev) =>
       prev.map((r) => {
         if (r.localId !== localId) return r;
@@ -707,7 +1043,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
         jamKeberangkatan: jam,
         arahRute: rute,
       });
-      toastRef.current.info(`Slot diubah menjadi Armada Backup (${label}). Tekan Ctrl+S untuk menyimpan.`);
+      toastRef.current.info(`Slot diubah menjadi Armada Backup (${label}). Tersimpan otomatis.`);
     } else {
       setRows((prev) => [
         ...prev,
@@ -731,10 +1067,12 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
           warnaStatus: 'PUTIH',
           manualColor: false,
           catatan: '',
+          sjFiles: [],
+          buktiCekFiles: [],
         },
       ]);
-      setDirty(true);
-      toastRef.current.info(`Armada Backup (${label}) ditambahkan ke sheet. Tekan Ctrl+S untuk menyimpan.`);
+      markDirty();
+      toastRef.current.info(`Armada Backup (${label}) ditambahkan ke sheet & akan tersimpan otomatis.`);
     }
     setBackupModal(null);
   };
@@ -843,7 +1181,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
       next.splice(toIdx, 0, moved);
       return next.map((r, i) => ({ ...r, slotUrutan: i + 1 }));
     });
-    setDirty(true);
+    markDirty();
   };
 
   const sortRowsByTime = () => {
@@ -857,8 +1195,8 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
       });
       return sorted.map((r, i) => ({ ...r, slotUrutan: i + 1 }));
     });
-    setDirty(true);
-    toast.info('Baris diurutkan berdasarkan jam keberangkatan. Tekan Ctrl+S untuk menyimpan urutan.');
+    markDirty();
+    toast.info('Baris diurutkan berdasarkan jam keberangkatan & akan tersimpan otomatis.');
   };
 
   const handleDragStart = (e: React.DragEvent<HTMLTableRowElement>, index: number) => {
@@ -913,6 +1251,8 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
       warnaStatus: 'PUTIH',
       manualColor: false,
       catatan: '',
+      sjFiles: [],
+      buktiCekFiles: [],
     });
 
     const newRows: GridRow[] = [];
@@ -941,10 +1281,11 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
       })
       .map((r, i) => ({ ...r, slotUrutan: i + 1 }));
 
+    rowsRef.current = nextRows;
     setRows(nextRows);
-    setDirty(true);
+    markDirty();
     // Langsung simpan draft slot ke server agar tidak hilang saat pindah hari / refresh
-    saveRowsToServer(nextRows, { silent: true });
+    saveRowsToServer(nextRows, { silent: true, mode: 'manual' });
     toast.success(`${newRows.length} slot jadwal ditambahkan & tersimpan otomatis sebagai draft.`);
   };
 
@@ -971,6 +1312,8 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
         warnaStatus: 'PUTIH',
         manualColor: false,
         catatan: '',
+        sjFiles: [],
+        buktiCekFiles: [],
       },
       {
         localId: makeLocalId(),
@@ -990,9 +1333,11 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
         warnaStatus: 'PUTIH',
         manualColor: false,
         catatan: '',
+        sjFiles: [],
+        buktiCekFiles: [],
       },
     ]);
-    setDirty(true);
+    markDirty();
   };
 
   const addSingleRow = () => {
@@ -1016,27 +1361,104 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
         warnaStatus: 'PUTIH',
         manualColor: false,
         catatan: '',
+        sjFiles: [],
+        buktiCekFiles: [],
       },
     ]);
-    setDirty(true);
+    markDirty();
     toast.info('Baris jadwal baru ditambahkan (cth. 06.30). Seret ikon titik ⋮⋮ untuk memindahkan posisi atau klik "Urutkan Jam".');
   };
 
   const duplicateRow = (row: GridRow, index: number) => {
-    const copy: GridRow = { ...row, localId: makeLocalId(), id: undefined, pelanggaran: null };
+    const copy: GridRow = {
+      ...row,
+      localId: makeLocalId(),
+      id: undefined,
+      pelanggaran: null,
+      sjFiles: [],
+      buktiCekFiles: [],
+    };
     setRows((prev) => {
       const next = [...prev];
       next.splice(index + 1, 0, copy);
       return next.map((r, i) => ({ ...r, slotUrutan: i + 1 }));
     });
-    setDirty(true);
+    markDirty();
   };
 
   const deleteRow = (row: GridRow) => {
     if (row.id) setDeletedIds((prev) => [...prev, row.id!]);
     setRows((prev) => prev.filter((r) => r.localId !== row.localId).map((r, i) => ({ ...r, slotUrutan: i + 1 })));
-    setDirty(true);
+    markDirty();
   };
+
+  // Handler Dokumen SJ & PDF Bukti Pengecekan per Armada
+  const activeDocRow = useMemo(
+    () => (docModal ? rows.find((r) => r.localId === docModal.localId) || null : null),
+    [docModal, rows]
+  );
+
+  const handleOpenDocModal = (row: GridRow, mode: ReportDocMode) => {
+    setDocModal({ localId: row.localId, mode });
+  };
+
+  const handleEnsureSavedDocReportId = useCallback(async (): Promise<number | null> => {
+    if (!activeDocRow) return null;
+    if (activeDocRow.id) return activeDocRow.id;
+    if (!hasPermission('report.create')) {
+      toastRef.current.error('Anda tidak memiliki izin menyimpan baris report baru.');
+      return null;
+    }
+    const savedRows = await saveRowsToServer(rows, { silent: true });
+    if (!savedRows) return null;
+    const matched =
+      savedRows.find(
+        (r) =>
+          Boolean(r.id) &&
+          r.slotUrutan === activeDocRow.slotUrutan &&
+          r.jamKeberangkatan === activeDocRow.jamKeberangkatan &&
+          r.arahRute === activeDocRow.arahRute
+      ) ||
+      savedRows.find(
+        (r) =>
+          Boolean(r.id) &&
+          ((activeDocRow.armadaId !== '' && r.armadaId === activeDocRow.armadaId) ||
+            (activeDocRow.isBackupArmada && r.backupArmadaLabel === activeDocRow.backupArmadaLabel)) &&
+          r.jamKeberangkatan === activeDocRow.jamKeberangkatan
+      );
+    if (!matched?.id) {
+      toastRef.current.error('Baris belum tersimpan. Klik "Simpan Semua" lalu unggah ulang file.');
+      return null;
+    }
+    setDocModal((prev) => (prev ? { ...prev, localId: matched.localId } : prev));
+    return matched.id;
+  }, [activeDocRow, hasPermission, saveRowsToServer, rows]);
+
+  const handleDocUploaded = useCallback(
+    (reportId: number, uploaded: ReportPenumpangAttachment) => {
+      const targetLocalId = docModal?.localId;
+      const mode = docModal?.mode;
+      setRows((prev) =>
+        prev.map((r) => {
+          if (r.localId !== targetLocalId && r.id !== reportId) return r;
+          return mode === 'BUKTI_CEK'
+            ? { ...r, buktiCekFiles: [uploaded, ...r.buktiCekFiles] }
+            : { ...r, sjFiles: [uploaded, ...r.sjFiles] };
+        })
+      );
+    },
+    [docModal]
+  );
+
+  const handleDocDeleted = useCallback((detailId: number) => {
+    setRows((prev) =>
+      prev.map((r) => ({
+        ...r,
+        sjFiles: r.sjFiles.filter((f) => f.id !== detailId),
+        buktiCekFiles: r.buktiCekFiles.filter((f) => f.id !== detailId),
+      }))
+    );
+  }, []);
 
   // Excel-like Enter / ArrowDown / ArrowUp navigation across cells
   const handleCellKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, rowIdx: number, colKey: string) => {
@@ -1168,15 +1590,15 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
               </span>
               {saving ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-tam-gold-soft border border-tam-gold/40 px-2.5 py-1 text-tam-brown-900">
-                  <RefreshCw className="h-3 w-3 animate-spin text-tam-bronze" /> Menyimpan...
+                  <RefreshCw className="h-3 w-3 animate-spin text-tam-bronze" /> Menyimpan otomatis...
                 </span>
               ) : dirty ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-300 px-2.5 py-1 text-amber-800">
-                  <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" /> Belum disimpan
+                  <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" /> Menyimpan... (auto-save)
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-emerald-700">
-                  <CheckCircle2 className="h-3 w-3" /> Tersimpan
+                  <CheckCircle2 className="h-3 w-3" /> Tersimpan otomatis
                 </span>
               )}
             </div>
@@ -1268,7 +1690,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
       {/* Spreadsheet Grid Table */}
       <Card className="overflow-hidden border-tam-brown-700/30">
         <div className="overflow-x-auto">
-          <table ref={tableRef} className="w-full min-w-[1180px] border-collapse text-xs">
+          <table ref={tableRef} className="w-full min-w-[1244px] border-collapse text-xs">
             <thead>
               <tr className="bg-orange-200/90 text-stone-900 font-extrabold text-[11px] uppercase tracking-tight">
                 <th rowSpan={2} className="border border-stone-400/70 px-2 py-1.5 text-left min-w-[250px]">
@@ -1283,6 +1705,13 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                 <th rowSpan={2} className="border border-stone-400/70 px-2 py-1.5 text-center w-[90px]">
                   Keberangkatan
                 </th>
+                <th
+                  rowSpan={2}
+                  className="border border-stone-400/70 px-1.5 py-1.5 text-center w-[60px]"
+                  title="Dokumen File Surat Jalan (PDF / Foto)"
+                >
+                  SJ
+                </th>
                 <th colSpan={4} className="border border-stone-400/70 px-2 py-1 text-center">
                   Jumlah Penumpang
                 </th>
@@ -1291,6 +1720,13 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                 </th>
                 <th colSpan={2} className="border border-stone-400/70 px-2 py-1 text-center" title="Jumlah Akhir mengikuti kolom LOKET">
                   Jumlah Akhir (Loket)
+                </th>
+                <th
+                  rowSpan={2}
+                  className="border border-stone-400/70 px-1 py-1.5 text-center w-[64px]"
+                  title="Upload PDF Bukti Pengecekan per Armada"
+                >
+                  Bukti Cek
                 </th>
                 <th rowSpan={2} className="border border-stone-400/70 px-1.5 py-1.5 text-center w-[84px] no-print">
                   Aksi
@@ -1308,13 +1744,13 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center text-tam-muted font-medium">
+                  <td colSpan={14} className="py-12 text-center text-tam-muted font-medium">
                     Memuat data sheet harian...
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center space-y-2 bg-white">
+                  <td colSpan={14} className="py-12 text-center space-y-2 bg-white">
                     <div className="text-sm font-bold text-tam-brown-900">
                       Belum ada data Report Penumpang {jenisTrayek} pada {formatIndoDayHeader(tanggal)}
                     </div>
@@ -1352,7 +1788,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                       {/* Baris pemisah abu-abu tegas antar jam keberangkatan (seperti Google Sheets) */}
                       {isNewTimeGroup && (
                         <tr aria-hidden="true" className="bg-stone-300/95 select-none">
-                          <td colSpan={12} className="h-2.5 border-y border-stone-400/90 p-0" />
+                          <td colSpan={14} className="h-2.5 border-y border-stone-400/90 p-0" />
                         </tr>
                       )}
                       <tr
@@ -1528,6 +1964,43 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                           />
                           <span className="text-[10px] text-stone-500">WIB</span>
                         </div>
+                      </td>
+
+                      {/* FILE SURAT JALAN (SJ) */}
+                      <td className="border border-stone-300 p-0.5 bg-white text-center align-middle">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDocModal(row, 'SJ')}
+                          title={
+                            row.sjFiles.length > 0
+                              ? `${row.sjFiles.length} file Surat Jalan (klik untuk lihat / tambah)`
+                              : 'Unggah file Surat Jalan (PDF / Foto)'
+                          }
+                          className={`no-print mx-auto inline-flex items-center justify-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold transition ${
+                            row.sjFiles.length > 0
+                              ? 'bg-emerald-50 border-emerald-400 text-emerald-800 hover:bg-emerald-100'
+                              : 'bg-stone-50 border-stone-300 text-stone-500 hover:border-tam-gold hover:bg-tam-gold-soft/60 hover:text-tam-brown-900'
+                          }`}
+                        >
+                          {row.sjFiles.length > 0 ? (
+                            <>
+                              <FileCheck2 className="h-3 w-3 shrink-0" />
+                              <span>{row.sjFiles.length > 1 ? row.sjFiles.length : 'SJ'}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="h-2.5 w-2.5 shrink-0" />
+                              <span>SJ</span>
+                            </>
+                          )}
+                        </button>
+                        <span className="print-only text-[8px] font-bold text-stone-800">
+                          {row.sjFiles.length > 0
+                            ? row.sjFiles.length > 1
+                              ? `Ada (${row.sjFiles.length})`
+                              : 'Ada'
+                            : '—'}
+                        </span>
                       </td>
 
                       {/* LOKET */}
@@ -1710,6 +2183,43 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                         )}
                       </td>
 
+                      {/* BUKTI CEK (PDF per armada) */}
+                      <td className="border border-stone-300 p-0.5 bg-white text-center align-middle">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDocModal(row, 'BUKTI_CEK')}
+                          title={
+                            row.buktiCekFiles.length > 0
+                              ? `${row.buktiCekFiles.length} PDF bukti pengecekan (klik untuk lihat / tambah)`
+                              : 'Unggah PDF bukti pengecekan armada'
+                          }
+                          className={`no-print mx-auto inline-flex items-center justify-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold transition ${
+                            row.buktiCekFiles.length > 0
+                              ? 'bg-rose-50 border-rose-400 text-rose-800 hover:bg-rose-100'
+                              : 'bg-stone-50 border-stone-300 text-stone-500 hover:border-rose-400 hover:bg-rose-50/70 hover:text-rose-800'
+                          }`}
+                        >
+                          {row.buktiCekFiles.length > 0 ? (
+                            <>
+                              <FileText className="h-3 w-3 shrink-0" />
+                              <span>{row.buktiCekFiles.length > 1 ? `PDF (${row.buktiCekFiles.length})` : 'PDF'}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="h-2.5 w-2.5 shrink-0" />
+                              <span>PDF</span>
+                            </>
+                          )}
+                        </button>
+                        <span className="print-only text-[8px] font-bold text-stone-800">
+                          {row.buktiCekFiles.length > 0
+                            ? row.buktiCekFiles.length > 1
+                              ? `PDF (${row.buktiCekFiles.length})`
+                              : 'PDF'
+                            : '—'}
+                        </span>
+                      </td>
+
                       {/* AKSI */}
                       <td className="border border-stone-300 px-1 py-0.5 text-center bg-white no-print">
                         <div className="inline-flex items-center gap-0.5">
@@ -1797,7 +2307,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                   <td className="border border-stone-400 bg-red-600 text-white text-center font-mono text-sm">
                     {summary.jumlahPkuDumai}
                   </td>
-                  <td colSpan={7} className="border border-stone-400 bg-red-600 text-white text-right px-3 uppercase text-[10px]">
+                  <td colSpan={8} className="border border-stone-400 bg-red-600 text-white text-right px-3 uppercase text-[10px]">
                     Total Jumlah Akhir (Data Loket)
                   </td>
                   <td className="border border-stone-400 bg-red-600 text-white text-center font-mono text-sm">
@@ -1806,6 +2316,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                   <td className="border border-stone-400 bg-red-600 text-white text-center font-mono text-sm">
                     {summary.akhirDumai}
                   </td>
+                  <td className="border border-stone-400 bg-stone-100" />
                   <td className="border border-stone-400 bg-stone-100 no-print" />
                 </tr>
                 <tr className="font-extrabold text-xs">
@@ -1815,7 +2326,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                   <td className="border border-stone-400 bg-red-600 text-white text-center font-mono text-sm">
                     {summary.jumlahDumaiPku}
                   </td>
-                  <td colSpan={7} className="border border-stone-400 bg-red-600 text-white text-right px-3 uppercase text-[10px]">
+                  <td colSpan={8} className="border border-stone-400 bg-red-600 text-white text-right px-3 uppercase text-[10px]">
                     Selisih Manifest (Rongrit) Dengan Jumlah Akhir (Loket)
                   </td>
                   <td
@@ -1836,6 +2347,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                   >
                     {summary.selisihManCctvDumai !== null ? summary.selisihManCctvDumai : '—'}
                   </td>
+                  <td className="border border-stone-400 bg-stone-100" />
                   <td className="border border-stone-400 bg-stone-100 no-print" />
                 </tr>
               </tfoot>
@@ -1881,7 +2393,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                 value={manualManifestPku}
                 onChange={(e) => {
                   setManualManifestPku(e.target.value);
-                  setDirty(true);
+                  markDirty();
                 }}
                 placeholder="0"
                 title="Input manual total Manifest PKU dari Rongrit"
@@ -1896,7 +2408,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
                 value={manualManifestDumai}
                 onChange={(e) => {
                   setManualManifestDumai(e.target.value);
-                  setDirty(true);
+                  markDirty();
                 }}
                 placeholder="0"
                 title="Input manual total Manifest Dumai dari Rongrit"
@@ -1905,7 +2417,7 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
             </div>
           </div>
           <div className="text-[11px] text-center text-tam-muted space-y-0.5">
-            <div className="no-print text-[10px] italic">Input manual dari Rongrit (tersimpan saat Ctrl+S)</div>
+            <div className="no-print text-[10px] italic">Input manual dari Rongrit (tersimpan otomatis)</div>
             <div>
               Selisih Manifest (Rongrit) vs Akhir (Loket):{' '}
               <strong className={summary.selisihManCctvPku !== null && summary.selisihManCctvPku !== 0 ? 'text-red-700' : 'text-emerald-700'}>
@@ -2158,6 +2670,45 @@ export const ReportPenumpangDailyGrid: React.FC<Props> = ({
           </form>
         )}
       </Modal>
+
+      {/* Modal Dokumen File Surat Jalan (SJ) & PDF Bukti Pengecekan */}
+      <ReportDocModal
+        open={Boolean(docModal && activeDocRow)}
+        onClose={() => setDocModal(null)}
+        mode={docModal?.mode || 'SJ'}
+        subtitle={
+          activeDocRow
+            ? `${
+                activeDocRow.isBackupArmada
+                  ? activeDocRow.backupArmadaLabel || 'Armada Backup'
+                  : (() => {
+                      const arm = activeDocRow.armadaId
+                        ? armadas.find((a) => a.id === Number(activeDocRow.armadaId))
+                        : undefined;
+                      return arm ? `${arm.platNomor} - ${arm.namaArmada}` : 'Armada belum dipilih';
+                    })()
+              } · ${activeDocRow.arahRute} · ${activeDocRow.jamKeberangkatan} WIB · ${formatIndoDayHeader(tanggal)}`
+            : ''
+        }
+        reportId={activeDocRow?.id}
+        hasArmada={Boolean(
+          activeDocRow &&
+            (activeDocRow.armadaId !== '' ||
+              (activeDocRow.isBackupArmada && (activeDocRow.backupArmadaLabel || '').trim() !== ''))
+        )}
+        files={
+          activeDocRow
+            ? docModal?.mode === 'BUKTI_CEK'
+              ? activeDocRow.buktiCekFiles
+              : activeDocRow.sjFiles
+            : []
+        }
+        canEdit={hasPermission('report.update')}
+        onEnsureSavedReportId={handleEnsureSavedDocReportId}
+        onUploaded={handleDocUploaded}
+        onDeleted={handleDocDeleted}
+      />
     </div>
   );
-};
+});
+ReportPenumpangDailyGrid.displayName = 'ReportPenumpangDailyGrid';

@@ -14,11 +14,13 @@ import {
   ShieldOff,
   RefreshCw,
   Eye,
+  Pencil,
 } from 'lucide-react';
 import { api, getApiError, downloadBlob } from '@/services/api';
-import { Armada, BuktiCctv, PaginatedResponse, Pelanggaran, PublicShareToken, ReportPenumpang } from '@/types';
+import { Armada, BuktiCctv, PaginatedResponse, PublicShareToken } from '@/types';
 import { Button, Card, Modal, Badge, ConfirmDialog, EmptyState, Pagination, Skeleton } from '@/components/ui';
 import { SeriBadge, TrayekBadge } from '@/components/common/Badges';
+import { ArmadaSearchSelect } from '@/components/common/ArmadaSearchSelect';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { useChunkedUpload } from '@/hooks/useChunkedUpload';
@@ -37,10 +39,9 @@ export const BuktiCctvPage: React.FC = () => {
   const [page, setPage] = useState(1);
 
   const [armadas, setArmadas] = useState<Armada[]>([]);
-  const [reports, setReports] = useState<ReportPenumpang[]>([]);
-  const [pelanggarans, setPelanggarans] = useState<Pelanggaran[]>([]);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [editingBukti, setEditingBukti] = useState<BuktiCctv | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploadTarget, setUploadTarget] = useState<BuktiCctv | null>(null);
   const [shareTarget, setShareTarget] = useState<BuktiCctv | null>(null);
@@ -62,26 +63,15 @@ export const BuktiCctvPage: React.FC = () => {
   const [form, setForm] = useState({
     judul: '',
     armadaId: '',
-    tanggalKejadian: toInputDate(),
-    jamKejadian: '10:00',
-    ruteLabel: '',
     namaSopir: '',
-    namaCrew: '',
+    tanggalKejadian: toInputDate(),
     catatan: '',
-    reportPenumpangIds: [] as number[],
-    pelanggaranIds: [] as number[],
   });
 
   const loadMasters = async () => {
     try {
-      const [aRes, rRes, pRes] = await Promise.all([
-        api.get<PaginatedResponse<Armada>>('/armada', { params: { all: 'true' } }),
-        api.get<PaginatedResponse<ReportPenumpang>>('/report-penumpang', { params: { limit: 50 } }),
-        api.get<PaginatedResponse<Pelanggaran>>('/pelanggaran', { params: { limit: 50 } }),
-      ]);
+      const aRes = await api.get<PaginatedResponse<Armada>>('/armada', { params: { all: 'true' } });
       setArmadas(aRes.data.data);
-      setReports(rRes.data.data);
-      setPelanggarans(pRes.data.data);
     } catch {
       // ignore
     }
@@ -125,33 +115,61 @@ export const BuktiCctvPage: React.FC = () => {
 
   const openCreate = () => {
     const first = armadas[0];
+    setEditingBukti(null);
     setForm({
       judul: '',
       armadaId: first ? String(first.id) : '',
+      namaSopir: first?.namaSopir || '',
       tanggalKejadian: toInputDate(),
-      jamKejadian: '10:00',
-      ruteLabel: first ? `${first.trayek.kotaAsal} - ${first.trayek.kotaTujuan}` : '',
-      namaSopir: '',
-      namaCrew: '',
       catatan: '',
-      reportPenumpangIds: [],
-      pelanggaranIds: [],
     });
     setFormOpen(true);
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openEdit = (b: BuktiCctv) => {
+    setEditingBukti(b);
+    setForm({
+      judul: b.judul,
+      armadaId: String(b.armadaId),
+      namaSopir: b.namaSopir === '-' ? '' : b.namaSopir,
+      tanggalKejadian: toInputDate(b.tanggalKejadian),
+      catatan: b.catatan || '',
+    });
+    setFormOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.judul.trim()) {
+      toast.warning('Judul bukti wajib diisi.');
+      return;
+    }
+    if (!form.armadaId) {
+      toast.warning('Armada wajib dipilih.');
+      return;
+    }
     setSaving(true);
     try {
-      const res = await api.post<{ data: BuktiCctv }>('/bukti-cctv', {
-        ...form,
+      const payload = {
+        judul: form.judul.trim(),
         armadaId: Number(form.armadaId),
-      });
-      toast.success(`Record bukti ${res.data.data.kodeBukti} dibuat. Silakan unggah video/PDF.`);
-      setFormOpen(false);
-      await loadData();
-      setUploadTarget(res.data.data);
+        namaSopir: form.namaSopir.trim(),
+        tanggalKejadian: form.tanggalKejadian,
+        catatan: form.catatan.trim() || null,
+      };
+      if (editingBukti) {
+        await api.put<{ data: BuktiCctv }>(`/bukti-cctv/${editingBukti.id}`, payload);
+        toast.success(`Data bukti ${editingBukti.kodeBukti} berhasil diperbarui.`);
+        setFormOpen(false);
+        setEditingBukti(null);
+        await loadData();
+      } else {
+        const res = await api.post<{ data: BuktiCctv }>('/bukti-cctv', payload);
+        toast.success(`Record bukti ${res.data.data.kodeBukti} dibuat. Silakan unggah video/PDF.`);
+        setFormOpen(false);
+        await loadData();
+        setUploadTarget(res.data.data);
+      }
     } catch (err) {
       toast.error(getApiError(err));
     } finally {
@@ -375,7 +393,8 @@ export const BuktiCctvPage: React.FC = () => {
                     <div>
                       <h3 className="text-sm font-bold text-tam-brown-900 leading-snug line-clamp-2">{b.judul}</h3>
                       <div className="text-[11px] text-tam-muted mt-1">
-                        <strong>{b.armada.platNomor}</strong> • {b.ruteLabel} • {formatDate(b.tanggalKejadian)} {b.jamKejadian}
+                        <strong>{b.armada.platNomor}</strong> • {b.ruteLabel} • {formatDate(b.tanggalKejadian)}
+                        {b.jamKejadian && b.jamKejadian !== '-' ? ` ${b.jamKejadian}` : ''}
                       </div>
                       <div className="text-[11px] text-stone-600">Sopir: {b.namaSopir}</div>
                     </div>
@@ -437,11 +456,18 @@ export const BuktiCctvPage: React.FC = () => {
                         </Button>
                       )}
                     </div>
-                    {hasPermission('bukti.delete') && (
-                      <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(b)} title="Hapus Bukti">
-                        <Trash2 className="h-3.5 w-3.5 text-red-600" />
-                      </Button>
-                    )}
+                    <div className="flex items-center gap-0.5">
+                      {hasPermission('bukti.update') && (
+                        <Button variant="ghost" size="icon" onClick={() => openEdit(b)} title="Edit Bukti">
+                          <Pencil className="h-3.5 w-3.5 text-tam-bronze" />
+                        </Button>
+                      )}
+                      {hasPermission('bukti.delete') && (
+                        <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(b)} title="Hapus Bukti">
+                          <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </Card>
               );
@@ -453,95 +479,97 @@ export const BuktiCctvPage: React.FC = () => {
         </>
       )}
 
-      {/* Create Bukti Modal */}
+      {/* Create / Edit Bukti Modal (Simpel) */}
       <Modal
         open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title="Tambah Record Bukti CCTV"
-        subtitle="Isi metadata kejadian lalu lanjutkan unggah file video (MP4/MOV/WebM) dan dokumen PDF."
-        size="lg"
+        onClose={() => {
+          setFormOpen(false);
+          setEditingBukti(null);
+        }}
+        title={editingBukti ? `Edit Bukti CCTV — ${editingBukti.kodeBukti}` : 'Tambah Bukti CCTV'}
+        subtitle={
+          editingBukti
+            ? 'Perbarui judul, armada, nama sopir, tanggal, atau catatan.'
+            : 'Isi data singkat lalu lanjutkan unggah file video / PDF.'
+        }
+        size="md"
         footer={
           <>
-            <Button variant="outline" onClick={() => setFormOpen(false)}>Batal</Button>
-            <Button variant="primary" onClick={handleCreate} loading={saving}>Buat & Lanjut Upload</Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFormOpen(false);
+                setEditingBukti(null);
+              }}
+            >
+              Batal
+            </Button>
+            <Button variant="primary" type="submit" form="form-bukti-cctv" loading={saving}>
+              {editingBukti ? 'Simpan Perubahan' : 'Buat & Lanjut Upload'}
+            </Button>
           </>
         }
       >
-        <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="sm:col-span-2">
+        <form id="form-bukti-cctv" onSubmit={handleSubmit} className="space-y-3">
+          <div>
             <label className="tam-label">Judul Bukti *</label>
-            <input required value={form.judul} onChange={(e) => setForm({ ...form, judul: e.target.value })} placeholder="Contoh: Rekaman CCTV Selisih Penumpang PKU - Dumai" className="tam-input" />
+            <input
+              required
+              autoFocus
+              value={form.judul}
+              onChange={(e) => setForm({ ...form, judul: e.target.value })}
+              placeholder="Contoh: Rekaman CCTV Selisih Penumpang PKU - Dumai"
+              className="tam-input"
+            />
           </div>
           <div>
             <label className="tam-label">Armada *</label>
-            <select
-              required
+            <ArmadaSearchSelect
+              armadas={armadas}
               value={form.armadaId}
-              onChange={(e) => {
-                const arm = armadas.find((a) => String(a.id) === e.target.value);
+              onChange={(arm) =>
                 setForm({
                   ...form,
-                  armadaId: e.target.value,
-                  ruteLabel: arm ? `${arm.trayek.kotaAsal} - ${arm.trayek.kotaTujuan}` : form.ruteLabel,
-                });
-              }}
+                  armadaId: arm ? String(arm.id) : '',
+                  namaSopir: arm?.namaSopir || '',
+                })
+              }
+              placeholder="-- Cari & Pilih Armada --"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="tam-label">Nama Sopir</label>
+              <input
+                value={form.namaSopir}
+                onChange={(e) => setForm({ ...form, namaSopir: e.target.value })}
+                placeholder="Otomatis dari armada (bisa diedit)"
+                className="tam-input"
+              />
+              <p className="text-[10px] text-tam-muted mt-0.5">
+                Otomatis terisi saat pilih armada — bisa diedit.
+              </p>
+            </div>
+            <div>
+              <label className="tam-label">Tanggal Kejadian *</label>
+              <input
+                required
+                type="date"
+                value={form.tanggalKejadian}
+                onChange={(e) => setForm({ ...form, tanggalKejadian: e.target.value })}
+                className="tam-input"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="tam-label">Catatan</label>
+            <textarea
+              rows={3}
+              value={form.catatan}
+              onChange={(e) => setForm({ ...form, catatan: e.target.value })}
+              placeholder="Catatan singkat (ditampilkan pada link publik)"
               className="tam-input"
-            >
-              <option value="">-- Pilih Armada --</option>
-              {armadas.map((a) => (
-                <option key={a.id} value={a.id}>{a.platNomor} — {a.namaArmada} ({a.jenisTrayek})</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="tam-label">Rute</label>
-            <input value={form.ruteLabel} onChange={(e) => setForm({ ...form, ruteLabel: e.target.value })} className="tam-input" />
-          </div>
-          <div>
-            <label className="tam-label">Tanggal Kejadian *</label>
-            <input required type="date" value={form.tanggalKejadian} onChange={(e) => setForm({ ...form, tanggalKejadian: e.target.value })} className="tam-input" />
-          </div>
-          <div>
-            <label className="tam-label">Jam Kejadian *</label>
-            <input required type="time" value={form.jamKejadian} onChange={(e) => setForm({ ...form, jamKejadian: e.target.value })} className="tam-input" />
-          </div>
-          <div>
-            <label className="tam-label">Nama Sopir *</label>
-            <input required value={form.namaSopir} onChange={(e) => setForm({ ...form, namaSopir: e.target.value })} className="tam-input" />
-          </div>
-          <div>
-            <label className="tam-label">Nama Crew</label>
-            <input value={form.namaCrew} onChange={(e) => setForm({ ...form, namaCrew: e.target.value })} className="tam-input" />
-          </div>
-          <div>
-            <label className="tam-label">Hubungkan ke Report Penumpang</label>
-            <select
-              multiple
-              value={form.reportPenumpangIds.map(String)}
-              onChange={(e) => setForm({ ...form, reportPenumpangIds: Array.from(e.target.selectedOptions).map((o) => Number(o.value)) })}
-              className="tam-input h-24 text-xs"
-            >
-              {reports.map((r) => (
-                <option key={r.id} value={r.id}>{r.nomorReport} — {r.armada?.platNomor || r.backupArmadaLabel || 'BACKUP'}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="tam-label">Hubungkan ke Rekap Pelanggaran</label>
-            <select
-              multiple
-              value={form.pelanggaranIds.map(String)}
-              onChange={(e) => setForm({ ...form, pelanggaranIds: Array.from(e.target.selectedOptions).map((o) => Number(o.value)) })}
-              className="tam-input h-24 text-xs"
-            >
-              {pelanggarans.map((p) => (
-                <option key={p.id} value={p.id}>{p.nomorLaporan} — {p.armada.platNomor}</option>
-              ))}
-            </select>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="tam-label">Catatan Singkat (ditampilkan pada link publik)</label>
-            <textarea rows={2} value={form.catatan} onChange={(e) => setForm({ ...form, catatan: e.target.value })} className="tam-input" />
+            />
           </div>
         </form>
       </Modal>

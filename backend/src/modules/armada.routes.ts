@@ -10,6 +10,7 @@ import { validateBody } from '../middleware/validate.middleware';
 import { asyncHandler, AppError } from '../middleware/error.middleware';
 import { buildPaginatedResponse, parsePagination } from '../utils/pagination';
 import { generateDocCode } from '../utils/codeGenerator';
+import { ensureDefaultTrayek } from '../utils/defaultTrayek';
 import { logActivity } from '../utils/audit';
 
 const router = Router();
@@ -56,6 +57,7 @@ router.get(
             OR: [
               { platNomor: { contains: search } },
               { namaArmada: { contains: search } },
+              { namaSopir: { contains: search } },
               { kodeArmada: { contains: search } },
               { trayek: { namaTrayek: { contains: search } } },
             ],
@@ -105,7 +107,6 @@ router.get(
     const sheetData = rows.map((a, idx) => {
       const base: Record<string, unknown> = {
         No: idx + 1,
-        'ID Armada': a.kodeArmada,
         'Plat Nomor': a.platNomor,
         'Nama Armada': a.namaArmada,
         'Supir Batangan': a.namaSopir ?? '',
@@ -182,11 +183,11 @@ router.post(
         continue;
       }
 
-      const trayek = trayekByKode.get(ruteKode) || trayeks.find((t) => t.jenisTrayek === jenis);
+      let trayek = trayekByKode.get(ruteKode) || trayeks.find((t) => t.jenisTrayek === jenis);
       if (!trayek) {
-        errors.push(`Baris ${i + 2}: Rute "${ruteKode}" tidak ditemukan.`);
-        skipped++;
-        continue;
+        trayek = await ensureDefaultTrayek(jenis);
+        trayeks.push(trayek);
+        trayekByKode.set(trayek.kodeTrayek.toUpperCase(), trayek);
       }
 
       const exists = await prisma.armada.findUnique({ where: { platNomor: plat } });
@@ -283,20 +284,13 @@ router.post(
     let resolvedTrayekId = payload.trayekId ?? null;
     if (resolvedTrayekId) {
       const trayek = await prisma.trayek.findFirst({ where: { id: resolvedTrayekId, deletedAt: null } });
-      if (!trayek) throw new AppError('Trayek tidak ditemukan.', 400);
+      if (!trayek) {
+        const fallback = await ensureDefaultTrayek(payload.jenisTrayek);
+        resolvedTrayekId = fallback.id;
+      }
     } else {
-      const preferredKode = payload.jenisTrayek === 'AKDP' ? 'PKU-DUMAI' : undefined;
-      const fallback =
-        (preferredKode
-          ? await prisma.trayek.findFirst({ where: { kodeTrayek: preferredKode, deletedAt: null } })
-          : null) ||
-        (await prisma.trayek.findFirst({ where: { jenisTrayek: payload.jenisTrayek, deletedAt: null }, orderBy: { id: 'asc' } }));
-      if (!fallback) throw new AppError(`Belum ada trayek default untuk ${payload.jenisTrayek}.`, 400);
+      const fallback = await ensureDefaultTrayek(payload.jenisTrayek);
       resolvedTrayekId = fallback.id;
-    }
-
-    if (payload.jenisTrayek === 'AKAP' && !payload.katalogKelasId) {
-      throw new AppError('Armada AKAP wajib memilih Seri / Katalog Kelas.', 400);
     }
 
     const created = await runTx(async (tx) => {
@@ -369,10 +363,6 @@ router.put(
       include: { armadaKelas: true },
     });
     if (!existing) throw new AppError('Armada tidak ditemukan.', 404);
-
-    if (payload.jenisTrayek === 'AKAP' && !payload.katalogKelasId) {
-      throw new AppError('Armada AKAP wajib memilih Seri / Katalog Kelas.', 400);
-    }
 
     const resolvedTrayekId = payload.trayekId ?? existing.trayekId;
 

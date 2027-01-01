@@ -51,7 +51,6 @@ export const ArmadaPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState({
-    kodeArmada: '',
     platNomor: '',
     namaArmada: '',
     namaSopir: '',
@@ -111,7 +110,6 @@ export const ArmadaPage: React.FC = () => {
   const openCreate = () => {
     setEditing(null);
     setForm({
-      kodeArmada: '',
       platNomor: '',
       namaArmada: '',
       namaSopir: '',
@@ -126,7 +124,6 @@ export const ArmadaPage: React.FC = () => {
   const openEdit = (a: Armada) => {
     setEditing(a);
     setForm({
-      kodeArmada: a.kodeArmada,
       platNomor: a.platNomor,
       namaArmada: a.namaArmada,
       namaSopir: a.namaSopir ?? '',
@@ -153,7 +150,6 @@ export const ArmadaPage: React.FC = () => {
     setSaving(true);
     try {
       const payload = {
-        kodeArmada: form.kodeArmada || undefined,
         platNomor: form.platNomor,
         namaArmada: form.namaArmada,
         namaSopir: form.namaSopir.trim() || null,
@@ -210,7 +206,6 @@ export const ArmadaPage: React.FC = () => {
 
   const columns = useMemo<ColumnDef<Armada, unknown>[]>(() => {
     const cols: ColumnDef<Armada, unknown>[] = [
-      { accessorKey: 'kodeArmada', header: 'ID Armada', cell: ({ row }) => <span className="font-mono text-[11px] font-semibold text-tam-brown-800">{row.original.kodeArmada}</span> },
       { accessorKey: 'platNomor', header: 'Plat Nomor', cell: ({ row }) => <span className="font-bold text-tam-brown-900 whitespace-nowrap">{row.original.platNomor}</span> },
       { accessorKey: 'namaArmada', header: 'Nama Armada' },
       { accessorKey: 'namaSopir', header: 'Supir Batangan', cell: ({ row }) => row.original.namaSopir ? <span className="font-semibold text-tam-brown-900">{row.original.namaSopir}</span> : <span className="text-stone-400">-</span> },
@@ -336,7 +331,7 @@ export const ArmadaPage: React.FC = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (setPage(1), loadArmada())}
-                placeholder="Cari plat nomor, nama armada, ID..."
+                placeholder="Cari plat nomor, nama armada, sopir..."
                 className="tam-input pl-9"
               />
             </div>
@@ -377,10 +372,6 @@ export const ArmadaPage: React.FC = () => {
       >
         <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="tam-label">ID Armada (opsional, otomatis)</label>
-            <input value={form.kodeArmada} onChange={(e) => setForm({ ...form, kodeArmada: e.target.value })} placeholder="Otomatis jika dikosongkan" className="tam-input" />
-          </div>
-          <div>
             <label className="tam-label">Plat Nomor *</label>
             <input required value={form.platNomor} onChange={(e) => setForm({ ...form, platNomor: e.target.value.toUpperCase() })} placeholder={tab === 'AKDP' ? 'BM 7331 JU' : 'B 7956 TGD'} className="tam-input" />
           </div>
@@ -398,9 +389,8 @@ export const ArmadaPage: React.FC = () => {
           </div>
           {tab === 'AKAP' && (
             <div>
-              <label className="tam-label">Seri / Katalog Kelas AKAP *</label>
+              <label className="tam-label">Seri / Katalog Kelas AKAP</label>
               <select
-                required
                 value={form.katalogKelasId}
                 onChange={(e) => {
                   const kl = katalogKelas.find((k) => String(k.id) === e.target.value);
@@ -412,7 +402,7 @@ export const ArmadaPage: React.FC = () => {
                 }}
                 className="tam-input"
               >
-                <option value="">-- Pilih Seri Kelas --</option>
+                <option value="">-- Pilih Seri Kelas (Opsional) --</option>
                 {katalogKelas.map((k) => (
                   <option key={k.id} value={k.id}>{k.kodeSeri} — {k.kategoriKelas} ({k.jumlahSeat} seat, {k.konfigurasiSeat})</option>
                 ))}
@@ -439,7 +429,7 @@ export const ArmadaPage: React.FC = () => {
         {detailData && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-tam-canvas rounded-xl p-4 border border-tam-sand">
-              <div><span className="text-tam-muted block">ID Armada</span><strong>{detailData.kodeArmada}</strong></div>
+              <div><span className="text-tam-muted block">Plat Nomor</span><strong>{detailData.platNomor}</strong></div>
               <div><span className="text-tam-muted block">Supir Batangan</span><strong>{detailData.namaSopir || '-'}</strong></div>
               <div><span className="text-tam-muted block">Jenis Trayek</span><strong>{detailData.jenisTrayek}</strong></div>
               {detailData.jenisTrayek === 'AKAP' && (

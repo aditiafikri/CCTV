@@ -38,13 +38,13 @@ const buktiSchema = z.object({
   judul: z.string().min(3, 'Judul bukti wajib diisi').max(200),
   armadaId: z.coerce.number().int().positive('Armada wajib dipilih'),
   tanggalKejadian: z.string().min(8),
-  jamKejadian: z.string().min(4).max(10),
+  jamKejadian: z.string().max(10).optional(),
   ruteLabel: z.string().max(150).optional(),
-  namaSopir: z.string().min(2).max(120),
+  namaSopir: z.string().max(120).optional().default(''),
   namaCrew: z.string().max(120).optional().nullable(),
   catatan: z.string().optional().nullable(),
-  reportPenumpangIds: z.array(z.coerce.number().int().positive()).optional().default([]),
-  pelanggaranIds: z.array(z.coerce.number().int().positive()).optional().default([]),
+  reportPenumpangIds: z.array(z.coerce.number().int().positive()).optional(),
+  pelanggaranIds: z.array(z.coerce.number().int().positive()).optional(),
 });
 
 const uploadInitSchema = z.object({
@@ -157,17 +157,17 @@ router.post(
         jenisTrayek: armada.jenisTrayek,
         katalogKelasId: armada.jenisTrayek === 'AKAP' ? armada.armadaKelas?.katalogKelasId ?? null : null,
         tanggalKejadian: tgl,
-        jamKejadian: payload.jamKejadian,
+        jamKejadian: payload.jamKejadian?.trim() || '',
         ruteLabel: payload.ruteLabel?.trim() || `${armada.trayek.kotaAsal} - ${armada.trayek.kotaTujuan}`,
-        namaSopir: payload.namaSopir.trim(),
+        namaSopir: payload.namaSopir?.trim() || armada.namaSopir?.trim() || '-',
         namaCrew: payload.namaCrew?.trim() || null,
         picPengunggahId: req.user!.id,
         picPengunggahNama: req.user!.fullName,
         catatan: payload.catatan ?? null,
-        reportLinks: payload.reportPenumpangIds.length
+        reportLinks: payload.reportPenumpangIds?.length
           ? { create: payload.reportPenumpangIds.map((rid) => ({ reportPenumpangId: rid })) }
           : undefined,
-        pelanggaranLinks: payload.pelanggaranIds.length
+        pelanggaranLinks: payload.pelanggaranIds?.length
           ? { create: payload.pelanggaranIds.map((pid) => ({ pelanggaranId: pid })) }
           : undefined,
       },
@@ -217,8 +217,12 @@ router.put(
     const tgl = parseDateOnly(payload.tanggalKejadian) || existing.tanggalKejadian;
 
     const updated = await runTx(async (tx) => {
-      await tx.buktiReportLink.deleteMany({ where: { buktiCctvId: id } });
-      await tx.buktiPelanggaranLink.deleteMany({ where: { buktiCctvId: id } });
+      if (payload.reportPenumpangIds !== undefined) {
+        await tx.buktiReportLink.deleteMany({ where: { buktiCctvId: id } });
+      }
+      if (payload.pelanggaranIds !== undefined) {
+        await tx.buktiPelanggaranLink.deleteMany({ where: { buktiCctvId: id } });
+      }
 
       return tx.buktiCctv.update({
         where: { id },
@@ -228,17 +232,20 @@ router.put(
           jenisTrayek: armada.jenisTrayek,
           katalogKelasId: armada.jenisTrayek === 'AKAP' ? armada.armadaKelas?.katalogKelasId ?? null : null,
           tanggalKejadian: tgl,
-          jamKejadian: payload.jamKejadian,
+          jamKejadian:
+            payload.jamKejadian !== undefined ? payload.jamKejadian.trim() : existing.jamKejadian,
           ruteLabel: payload.ruteLabel?.trim() || `${armada.trayek.kotaAsal} - ${armada.trayek.kotaTujuan}`,
-          namaSopir: payload.namaSopir.trim(),
-          namaCrew: payload.namaCrew?.trim() || null,
-          catatan: payload.catatan ?? null,
-          reportLinks: payload.reportPenumpangIds.length
-            ? { create: payload.reportPenumpangIds.map((rid) => ({ reportPenumpangId: rid })) }
-            : undefined,
-          pelanggaranLinks: payload.pelanggaranIds.length
-            ? { create: payload.pelanggaranIds.map((pid) => ({ pelanggaranId: pid })) }
-            : undefined,
+          namaSopir: payload.namaSopir?.trim() || armada.namaSopir?.trim() || '-',
+          namaCrew: payload.namaCrew !== undefined ? payload.namaCrew?.trim() || null : existing.namaCrew,
+          catatan: payload.catatan !== undefined ? payload.catatan ?? null : existing.catatan,
+          reportLinks:
+            payload.reportPenumpangIds && payload.reportPenumpangIds.length
+              ? { create: payload.reportPenumpangIds.map((rid) => ({ reportPenumpangId: rid })) }
+              : undefined,
+          pelanggaranLinks:
+            payload.pelanggaranIds && payload.pelanggaranIds.length
+              ? { create: payload.pelanggaranIds.map((pid) => ({ pelanggaranId: pid })) }
+              : undefined,
         },
         include: { armada: true, katalogKelas: true, files: true, shareTokens: true },
       });

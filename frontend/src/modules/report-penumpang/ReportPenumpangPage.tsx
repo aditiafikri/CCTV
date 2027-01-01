@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { ColumnDef } from '@tanstack/react-table';
 import {
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ReportPenumpangDailyGrid } from './ReportPenumpangDailyGrid';
 import { ReportPenumpangAkapGrid } from './ReportPenumpangAkapGrid';
+import { ReportGridHandle } from './autoSaveUtils';
 import { api, getApiError, downloadBlob } from '@/services/api';
 import {
   Armada,
@@ -48,7 +49,10 @@ export const ReportPenumpangPage: React.FC = () => {
 
   const [tab, setTab] = useState<JenisTrayek>(initialTab);
   const [viewMode, setViewMode] = useState<'SHEET' | 'LIST'>('SHEET');
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
   const [sheetTanggal, setSheetTanggal] = useState<string>('2026-12-01');
+  const activeGridRef = useRef<ReportGridHandle>(null);
   const [rows, setRows] = useState<ReportPenumpang[]>([]);
   const [meta, setMeta] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
@@ -134,6 +138,27 @@ export const ReportPenumpangPage: React.FC = () => {
   useEffect(() => {
     loadReports();
   }, [tab, page, filterBulan, filterTahun, filterStatus, filterAnomali]);
+
+  const handleSwitchTab = async (nextTab: JenisTrayek) => {
+    if (nextTab === tab) return;
+    if (viewMode === 'SHEET') {
+      await activeGridRef.current?.flushSave();
+    }
+    setTab(nextTab);
+    setPage(1);
+    setSearchParams({ tab: nextTab });
+  };
+
+  const handleSwitchViewMode = async (nextMode: 'SHEET' | 'LIST') => {
+    if (nextMode === viewMode) return;
+    if (viewMode === 'SHEET' && nextMode === 'LIST') {
+      await activeGridRef.current?.flushSave();
+      setViewMode('LIST');
+      loadReports();
+      return;
+    }
+    setViewMode(nextMode);
+  };
 
   const openDetail = async (r: ReportPenumpang) => {
     try {
@@ -346,46 +371,52 @@ export const ReportPenumpangPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              viewMode === 'SHEET'
-                ? downloadBlob('/report-penumpang/export', `report-penumpang-${tab.toLowerCase()}-${sheetTanggal}.xlsx`, {
-                    jenisTrayek: tab,
-                    format: 'xlsx',
-                    tanggal: sheetTanggal,
-                  })
-                : downloadBlob('/report-penumpang/export', `report-penumpang-${tab.toLowerCase()}-${filterTahun}-${filterBulan || 'all'}.xlsx`, {
-                    jenisTrayek: tab,
-                    format: 'xlsx',
-                    tahun: filterTahun,
-                    bulan: filterBulan || undefined,
-                    statusReport: filterStatus || undefined,
-                    tingkatAnomali: filterAnomali || undefined,
-                    search: search.trim() || undefined,
-                  })
-            }
+            onClick={async () => {
+              if (viewMode === 'SHEET') {
+                await activeGridRef.current?.flushSave();
+                downloadBlob('/report-penumpang/export', `report-penumpang-${tab.toLowerCase()}-${sheetTanggal}.xlsx`, {
+                  jenisTrayek: tab,
+                  format: 'xlsx',
+                  tanggal: sheetTanggal,
+                });
+              } else {
+                downloadBlob('/report-penumpang/export', `report-penumpang-${tab.toLowerCase()}-${filterTahun}-${filterBulan || 'all'}.xlsx`, {
+                  jenisTrayek: tab,
+                  format: 'xlsx',
+                  tahun: filterTahun,
+                  bulan: filterBulan || undefined,
+                  statusReport: filterStatus || undefined,
+                  tingkatAnomali: filterAnomali || undefined,
+                  search: search.trim() || undefined,
+                });
+              }
+            }}
           >
             <Download className="h-3.5 w-3.5" /> Excel
           </Button>
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              viewMode === 'SHEET'
-                ? downloadBlob('/report-penumpang/export', `report-penumpang-${tab.toLowerCase()}-${sheetTanggal}.pdf`, {
-                    jenisTrayek: tab,
-                    format: 'pdf',
-                    tanggal: sheetTanggal,
-                  })
-                : downloadBlob('/report-penumpang/export', `report-penumpang-${tab.toLowerCase()}-${filterTahun}-${filterBulan || 'all'}.pdf`, {
-                    jenisTrayek: tab,
-                    format: 'pdf',
-                    tahun: filterTahun,
-                    bulan: filterBulan || undefined,
-                    statusReport: filterStatus || undefined,
-                    tingkatAnomali: filterAnomali || undefined,
-                    search: search.trim() || undefined,
-                  })
-            }
+            onClick={async () => {
+              if (viewMode === 'SHEET') {
+                await activeGridRef.current?.flushSave();
+                downloadBlob('/report-penumpang/export', `report-penumpang-${tab.toLowerCase()}-${sheetTanggal}.pdf`, {
+                  jenisTrayek: tab,
+                  format: 'pdf',
+                  tanggal: sheetTanggal,
+                });
+              } else {
+                downloadBlob('/report-penumpang/export', `report-penumpang-${tab.toLowerCase()}-${filterTahun}-${filterBulan || 'all'}.pdf`, {
+                  jenisTrayek: tab,
+                  format: 'pdf',
+                  tahun: filterTahun,
+                  bulan: filterBulan || undefined,
+                  statusReport: filterStatus || undefined,
+                  tingkatAnomali: filterAnomali || undefined,
+                  search: search.trim() || undefined,
+                });
+              }
+            }}
           >
             <Download className="h-3.5 w-3.5" /> PDF
           </Button>
@@ -401,11 +432,7 @@ export const ReportPenumpangPage: React.FC = () => {
           {(['AKDP', 'AKAP'] as JenisTrayek[]).map((t) => (
             <button
               key={t}
-              onClick={() => {
-                setTab(t);
-                setPage(1);
-                setSearchParams({ tab: t });
-              }}
+              onClick={() => handleSwitchTab(t)}
               className={`px-4 py-2.5 text-xs font-bold border-b-2 transition ${
                 tab === t
                   ? 'border-tam-gold text-tam-brown-900 bg-tam-gold-soft/40 rounded-t-lg'
@@ -419,7 +446,7 @@ export const ReportPenumpangPage: React.FC = () => {
 
         <div className="inline-flex items-center rounded-xl border border-tam-sand bg-white p-1 mb-1">
           <button
-            onClick={() => setViewMode('SHEET')}
+            onClick={() => handleSwitchViewMode('SHEET')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
               viewMode === 'SHEET'
                 ? 'bg-tam-brown-800 text-tam-gold-light shadow-sm'
@@ -429,7 +456,7 @@ export const ReportPenumpangPage: React.FC = () => {
             <Table2 className="h-3.5 w-3.5" /> Input Harian (Sheet)
           </button>
           <button
-            onClick={() => setViewMode('LIST')}
+            onClick={() => handleSwitchViewMode('LIST')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
               viewMode === 'LIST'
                 ? 'bg-tam-brown-800 text-tam-gold-light shadow-sm'
@@ -444,22 +471,28 @@ export const ReportPenumpangPage: React.FC = () => {
       {viewMode === 'SHEET' ? (
         tab === 'AKDP' ? (
           <ReportPenumpangDailyGrid
+            ref={activeGridRef}
             jenisTrayek="AKDP"
             armadas={armadas}
             trayeks={[]}
             tanggal={sheetTanggal}
             onTanggalChange={setSheetTanggal}
             onEscalate={openEscalate}
-            onSaved={loadReports}
+            onSaved={() => {
+              if (viewModeRef.current === 'LIST') loadReports();
+            }}
           />
         ) : (
           <ReportPenumpangAkapGrid
+            ref={activeGridRef}
             armadas={armadas}
             katalogKelas={katalogKelas}
             tanggal={sheetTanggal}
             onTanggalChange={setSheetTanggal}
             onEscalate={openEscalate}
-            onSaved={loadReports}
+            onSaved={() => {
+              if (viewModeRef.current === 'LIST') loadReports();
+            }}
           />
         )
       ) : (
